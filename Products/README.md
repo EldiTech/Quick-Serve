@@ -28,6 +28,14 @@ The script copies the build, reads the version from `pubspec.yaml` and writes `a
 
 Notes: the release build is currently signed with the debug key (`android/app/build.gradle.kts`), which is fine for people installing from this page but not for the Play Store. And phones can't reach this local server (it answers on 127.0.0.1 only): to let people download the app, the site has to be put online.
 
+## Putting it online
+
+The public pages (landing, sign-up, download) are on Firebase Hosting: https://quick-serve-7ec9c.web.app. `firebase.json` lists what is left out: **the store manager (`manage.html`, `app.js`) and `firebase-config.js` never go online**, because that file holds the owner login. So "Owner sign in" works only on this computer, and on the live site `/manage` is a 404. Run the store manager here with `start.cmd`.
+
+To redeploy: `npx firebase-tools deploy --only hosting` from the project folder (sign in first with `firebase login`).
+
+**The app file is not online yet.** Firebase's free plan (Spark) refuses Android apps as "executable files", so `**/*.apk` is in the ignore list and the live download page says the file isn't available. Either switch the project to the Blaze plan and delete that ignore line, or host the file somewhere else (such as a GitHub release) and have `downloads/app.json` point at it.
+
 ## Accounts
 
 - **Create account** (`/signup`) makes a customer account, saved the way the app saves one: a Firebase account plus `users/{uid}` with `name`, `email`, `phone` and `createdAt`. Passwords need 8+ characters. Firebase emails a link to confirm the address; the person then logs in to the QuickServe app with that email.
