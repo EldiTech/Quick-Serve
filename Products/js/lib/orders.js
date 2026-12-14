@@ -54,6 +54,12 @@ function item(value) {
   };
 }
 
+/** The card's first line: "P034 · Ana Santos", or just "P034" when there is no name. */
+export function cardTitle(o) {
+  const name = o.customerName.trim();
+  return name ? `${o.code} · ${name}` : o.code;
+}
+
 /** Reads an order document; never throws. No `payment` reads as due, an unknown status as sent. */
 export function orderOf(id, data) {
   const d = isMap(data) ? data : {};

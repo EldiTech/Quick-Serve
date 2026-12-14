@@ -137,7 +137,7 @@ export function mountBoard(el, ctx) {
         class: `order-card${receiptWaiting(o) ? ' order-card--act' : ''}`, type: 'button', 'data-id': o.id,
         onclick: () => openOrder(o.id, ctx),
       },
-      h('span', { class: 'order-card__who' }, h('strong', {}, o.code), ` · ${o.customerName}`),
+      h('span', { class: 'order-card__who' }, h('strong', {}, o.code), o.customerName.trim() ? ` · ${o.customerName.trim()}` : null),
       h('span', { class: 'order-card__line' }, pickupShort(o.pickupAt, now)),
       h('span', { class: 'order-card__line' }, `${itemCount(o.itemCount)} · ${pesos(o.total)}`),
       h('span', { class: `chip ${CHIP_TONE[chip] ?? ''}` }, chip)));

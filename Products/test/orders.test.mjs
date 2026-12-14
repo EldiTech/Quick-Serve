@@ -110,3 +110,9 @@ test('item lines and money', () => {
   assert.equal(o.itemCount(1), '1 item');
   assert.equal(o.itemCount(3), '3 items');
 });
+
+test('a card shows the code and name, or just the code when there is no name', () => {
+  assert.equal(o.cardTitle(order('o1')), 'P034 · Ana Santos');
+  assert.equal(o.cardTitle(order('o1', { customer: { name: '   ', phone: '' } })), 'P034');
+  assert.equal(o.cardTitle(o.orderOf('o1', {})), 'P034');
+});
