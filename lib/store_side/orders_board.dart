@@ -277,11 +277,13 @@ class _BoardRow extends StatelessWidget {
                       '${itemCount(order.itemCount)} · ${pesos(order.total)}',
                       style: detail,
                     ),
+                    // Under the text, not beside it: beside it, the name was
+                    // cut off and the pickup time wrapped.
+                    const SizedBox(height: 8),
+                    StatusChip(order.storeChip),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Flexible(child: StatusChip(order.storeChip)),
               const Icon(Icons.chevron_right_rounded, color: Brand.slate),
             ],
           ),

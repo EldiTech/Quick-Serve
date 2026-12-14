@@ -368,3 +368,25 @@ class IconDisc extends StatelessWidget {
     child: Icon(icon, color: Brand.navy, size: size * 0.52),
   );
 }
+
+/// The buttons of a dialog, one above the other at full width. Two pill
+/// buttons side by side don't fit a phone dialog with larger text, and the
+/// dialog's own fallback leaves them staggered. Put it as the dialog's only
+/// action: the safe choice [keep] first, then the [confirm] choice.
+class StackedDialogActions extends StatelessWidget {
+  const StackedDialogActions({
+    super.key,
+    required this.keep,
+    required this.confirm,
+  });
+
+  final Widget keep;
+  final Widget confirm;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [keep, const SizedBox(height: 8), confirm],
+  );
+}

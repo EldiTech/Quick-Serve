@@ -80,14 +80,21 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
                 'it back; call them.',
               )
             : null,
+        actionsPadding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(false),
-            child: const Text('Keep order'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialog).pop(true),
-            child: const Text('Cancel order'),
+          StackedDialogActions(
+            // The safe choice is the strong one; cancelling is quieter and red.
+            keep: FilledButton(
+              onPressed: () => Navigator.of(dialog).pop(false),
+              child: const Text('Keep order'),
+            ),
+            confirm: TextButton(
+              onPressed: () => Navigator.of(dialog).pop(true),
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(dialog).colorScheme.error,
+              ),
+              child: const Text('Cancel order'),
+            ),
           ),
         ],
       ),
@@ -146,17 +153,24 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
         ),
       ),
       bottomNavigationBar: widget.fromCheckout
-          ? SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(56),
-                    textStyle: Brand.text(16, weight: 900),
+          ? DecoratedBox(
+              // A line above, so the page doesn't just stop behind the button.
+              decoration: const BoxDecoration(
+                color: Brand.paperLight,
+                border: Border(top: BorderSide(color: Brand.mist)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(56),
+                      textStyle: Brand.text(16, weight: 900),
+                    ),
+                    child: const Text('Done'),
                   ),
-                  child: const Text('Done'),
                 ),
               ),
             )

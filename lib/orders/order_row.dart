@@ -51,11 +51,13 @@ class OrderRow extends StatelessWidget {
                       style: detail,
                     ),
                     Text(pickupShort(order.pickupAt, now), style: detail),
+                    // Under the text, not beside it: beside it, the pickup
+                    // time wrapped onto a second line.
+                    const SizedBox(height: 8),
+                    StatusChip(order.customerChip),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Flexible(child: StatusChip(order.customerChip)),
               if (onTap != null)
                 const Icon(Icons.chevron_right_rounded, color: Brand.slate),
             ],

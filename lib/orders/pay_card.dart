@@ -272,22 +272,18 @@ class _PayCardState extends State<PayCard> {
         style: Brand.text(16, weight: 800, color: Brand.ink),
       ),
       const SizedBox(height: 12),
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 10,
-        runSpacing: 8,
-        children: [
-          OutlinedButton.icon(
-            onPressed: () => _saveQr(storeId),
-            icon: const Icon(Icons.download_rounded, size: 20),
-            label: const Text('Save QR to Photos'),
-          ),
-          OutlinedButton.icon(
-            onPressed: () => _copyNumber(gcash.number),
-            icon: const Icon(Icons.copy_rounded, size: 20),
-            label: const Text('Copy number'),
-          ),
-        ],
+      // Full width, one above the other: side by side they didn't fit, and
+      // wrapping left two buttons of different widths.
+      OutlinedButton.icon(
+        onPressed: () => _saveQr(storeId),
+        icon: const Icon(Icons.download_rounded, size: 20),
+        label: const Text('Save QR to Photos'),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        onPressed: () => _copyNumber(gcash.number),
+        icon: const Icon(Icons.copy_rounded, size: 20),
+        label: const Text('Copy number'),
       ),
       const Divider(height: 32),
       Text(
@@ -307,13 +303,10 @@ class _PayCardState extends State<PayCard> {
             const SizedBox(width: 12),
           ],
           Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _picking || _sending ? null : _pick,
-                icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
-                label: Text(_picked == null ? 'Add receipt' : 'Change receipt'),
-              ),
+            child: OutlinedButton.icon(
+              onPressed: _picking || _sending ? null : _pick,
+              icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
+              label: Text(_picked == null ? 'Add receipt' : 'Change receipt'),
             ),
           ),
         ],
