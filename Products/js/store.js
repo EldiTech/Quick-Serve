@@ -191,7 +191,9 @@ function openStore(id) {
   let first = true;
   stopStoreDoc = onSnapshot(doc(db, 'stores', id), (snap) => {
     if (!snap.exists()) {
-      // The store was taken off QuickServe: start again from the owner's list.
+      // The store was taken off QuickServe: stop its screens (and any open
+      // order), then start again from the owner's list.
+      closeStore();
       localStorage.removeItem(STORE_KEY);
       loadStores();
       return;
