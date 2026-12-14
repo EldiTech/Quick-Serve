@@ -242,8 +242,12 @@ function currentTab() {
   return TABS.includes(name) ? name : 'orders';
 }
 
+let shownTab = null;
 function showTab() {
   const tab = currentTab();
+  // A different tab starts at the top, not where the last one was scrolled to.
+  if (shownTab && tab !== shownTab) scrollTo(0, 0);
+  shownTab = tab;
   for (const t of TABS) {
     show($(`panel-${t}`), t === tab);
     const link = $(`tab-${t}`);

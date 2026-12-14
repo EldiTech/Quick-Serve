@@ -307,7 +307,7 @@ function askReason({ title, quickPicks = [] }) {
       result = reason;
       dialog.close();
     });
-    const dialog = h('dialog', { class: 'modal modal--sm', 'aria-labelledby': 'reason-title' }, form);
+    const dialog = h('dialog', { class: 'modal modal--sm', id: 'reason-dialog', 'aria-labelledby': 'reason-title' }, form);
     dialog.addEventListener('close', () => { dialog.remove(); resolve(result); });
     document.body.append(dialog);
     dialog.showModal();

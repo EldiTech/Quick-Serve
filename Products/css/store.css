@@ -3,6 +3,9 @@
 
 /* ---------------------------------------------------------------- frame */
 
+/* Keep room for the scrollbar, so the page doesn't shift sideways between tabs. */
+html { scrollbar-gutter: stable; }
+
 #view-store:not([hidden]), #view-pick:not([hidden]), #view-unlinked:not([hidden]) { animation: view-in .22s var(--ease) backwards; }
 .panel:not([hidden]) { animation: appear .18s var(--ease) backwards; }
 
@@ -51,10 +54,18 @@
 .board__clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
 .board__tools .btn--secondary { margin-left: auto; }
 
-/* Stacked on a phone or a narrow window; five columns side by side from 1000px. */
+/* Stacked on a phone or a narrow window; five columns side by side from 1000px.
+   A column never gets narrower than a card can read; where the five don't fit
+   (a tablet, a small laptop), the board scrolls sideways and the last column
+   peeks in at the edge. */
 .board { display: grid; gap: 16px; }
 @media (min-width: 1000px) {
-  .board { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; gap: 12px; }
+  .board {
+    grid-template-columns: repeat(5, minmax(216px, 1fr)); align-items: start; gap: 12px;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+    padding: 2px 2px 12px; margin: -2px -2px 0;
+  }
+  .board__col { scroll-snap-align: start; }
 }
 .board__col { padding: 12px; border-radius: var(--r-lg); background: var(--paper-deep); }
 .board__title {
@@ -66,6 +77,10 @@
   font-size: var(--fs-tiny); font-weight: 800; color: var(--text-2); text-align: center; font-variant-numeric: tabular-nums;
 }
 .board__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* A tablet held upright: the columns still stack, but two cards fit side by side. */
+@media (min-width: 600px) and (max-width: 999px) {
+  .board__list { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+}
 .board__none { margin: 0 4px 4px; font-size: var(--fs-small); font-weight: 700; color: var(--text-3); }
 .board__empty { margin-bottom: 16px; padding: 32px 24px; }
 .board__problem { margin: 24px auto; }
@@ -80,8 +95,11 @@
 .order-card:focus-visible { outline: none; box-shadow: var(--ring); }
 .order-card__who { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .order-card__who strong { font-weight: 900; color: var(--navy); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-.order-card__line { font-size: var(--fs-small); font-weight: 700; color: var(--text-2); }
-.order-card .chip { margin-top: 6px; }
+.order-card__line {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--fs-small); font-weight: 700; color: var(--text-2);
+}
+.order-card .chip { max-width: 100%; margin-top: 6px; white-space: nowrap; }
 /* A receipt to check: the one thing on the board that needs the owner now. */
 .order-card--act { border-color: var(--bun); box-shadow: inset 4px 0 0 var(--bun); }
 .order-card--act:hover { border-color: var(--bun); box-shadow: inset 4px 0 0 var(--bun), var(--shadow-hover); }
@@ -132,9 +150,11 @@ dialog.order-panel[open] { animation: panel-in var(--base) var(--ease); }
 .receipt:focus-visible { outline: none; box-shadow: var(--ring); }
 .receipt__note { font-size: var(--fs-small); font-weight: 700; color: var(--text-2); }
 
-dialog.receipt-big { width: min(720px, calc(100vw - 32px)); }
+/* As tall as the screen allows, so the receipt is easy to read; the dialog
+   hugs the picture instead of framing it in empty space. */
+dialog.receipt-big { width: fit-content; min-width: min(360px, calc(100vw - 32px)); max-width: calc(100vw - 32px); }
 .receipt-big__picture { display: grid; place-items: center; min-height: 0; flex: 1; padding: 16px; background: var(--sunk); overflow: auto; }
-.receipt-big__picture img { max-width: 100%; max-height: calc(100dvh - 160px); object-fit: contain; image-rendering: auto; }
+.receipt-big__picture img { width: auto; max-width: 100%; height: min(calc(100dvh - 160px), 1200px); object-fit: contain; image-rendering: auto; }
 
 .order-panel__foot { display: block; padding: 16px 28px 20px; }
 .order-next { display: grid; gap: 10px; width: 100%; }
@@ -142,6 +162,17 @@ dialog.receipt-big { width: min(720px, calc(100vw - 32px)); }
 .order-next__decline { justify-self: center; background: none; border: 0; color: var(--danger); }
 .order-next__decline:hover:not(:disabled) { background: var(--danger-bg); color: var(--danger-hover); }
 .order-next__error { font-size: var(--fs-small); font-weight: 800; color: var(--danger); text-align: center; }
+
+/* On a phone the reason form rises from the bottom, only as tall as it
+   needs, instead of filling the screen around one text box. */
+@media (max-width: 600px) {
+  dialog#reason-dialog {
+    height: fit-content !important; max-height: calc(100dvh - 48px) !important;
+    margin: auto 0 0; border-radius: var(--r-xl) var(--r-xl) 0 0;
+  }
+  /* The large receipt fills the phone screen, like the order it came from. */
+  dialog.receipt-big { min-width: 0; max-width: none; }
+}
 
 .reason-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .reason-pick {
