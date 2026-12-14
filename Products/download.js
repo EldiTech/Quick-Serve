@@ -1,6 +1,6 @@
 // The download page: fills in the app file's details (version, size, date,
 // checksum) from downloads/app.json, and says so plainly if the file is missing.
-// The button is a plain link to the file, so it works even if this never runs.
+// The button is a plain link to the file (in the GitHub repository), so it works even if this never runs.
 // Loads no Firebase and never the owner login.
 import { readInfo } from './lib/download-info.js';
 import { setUpBar, setUpReveals } from './lib/page-motion.js';
@@ -23,10 +23,13 @@ async function loadInfo() {
   }
 }
 
-/** Whether the app file itself is there (answered without downloading it). */
-async function fileIsThere(file) {
+/**
+ * Whether the app file is gone (the host answers "not found"), asked without
+ * downloading it. A network hiccup or a blocked check is not "gone": the button stays.
+ */
+async function fileIsMissing(url) {
   try {
-    return (await fetch(`downloads/${file}`, { method: 'HEAD', cache: 'no-store' })).ok;
+    return (await fetch(url, { method: 'HEAD', cache: 'no-store' })).status === 404;
   } catch {
     return false;
   }
@@ -44,22 +47,14 @@ async function show() {
   const note = deviceNote();
   if (note) { $('dl-device').textContent = note; $('dl-device').hidden = false; }
 
-  const info = await loadInfo();
-  if (info && !(await fileIsThere(info.file))) {
+  if (await fileIsMissing($('dl-button').href)) {
     $('dl-button').hidden = true;
     $('dl-status').hidden = false;
     return;
   }
-  if (!info) {
-    // No details to show: only say the file is missing if it really is.
-    if (!(await fileIsThere('QuickServe.apk'))) {
-      $('dl-button').hidden = true;
-      $('dl-status').hidden = false;
-    }
-    return;
-  }
+  const info = await loadInfo();
+  if (!info) return; // the button works; there are just no details to show
 
-  $('dl-button').href = `downloads/${info.file}`;
   fill('fact-version', info.version);
   fill('fact-size', info.size);
   fill('fact-date', info.date);

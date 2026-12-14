@@ -58,8 +58,6 @@ node_modules/
 # The store manager's real owner login: never commit it (see firebase-config.example.js)
 Products/firebase-config.js
 
-# The built app on the download page: about 60 MB, rebuilt with publish-apk.mjs. Its details file (app.json) is kept.
-Products/downloads/*.apk
 
 # Firebase service-account keys (full admin access to the project): never commit
 *-firebase-adminsdk-*.json

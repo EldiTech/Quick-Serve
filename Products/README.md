@@ -24,7 +24,7 @@ To put a new build there:
 1. `flutter build apk --release` (from the project folder)
 2. `node publish-apk.mjs` (from this folder)
 
-The script copies the build, reads the version from `pubspec.yaml` and writes `app.json`. The `.apk` itself (about 60 MB) is not committed to git (see `.gitignore`), so each computer that serves the site needs step 2 once; `app.json` is committed.
+The script copies the build, reads the version from `pubspec.yaml` and writes `app.json`. The `.apk` (about 60 MB) and `app.json` are both committed, because the download button points at the committed file.
 
 Notes: the release build is currently signed with the debug key (`android/app/build.gradle.kts`), which is fine for people installing from this page but not for the Play Store. And phones can't reach this local server (it answers on 127.0.0.1 only): to let people download the app, the site has to be put online.
 
@@ -34,7 +34,7 @@ The public pages (landing, sign-up, download) are on Firebase Hosting: https://q
 
 To redeploy: `npx firebase-tools deploy --only hosting` from the project folder (sign in first with `firebase login`).
 
-**The app file is not online yet.** Firebase's free plan (Spark) refuses Android apps as "executable files", so `**/*.apk` is in the ignore list and the live download page says the file isn't available. Either switch the project to the Blaze plan and delete that ignore line, or host the file somewhere else (such as a GitHub release) and have `downloads/app.json` point at it.
+**The app file is served from GitHub, not Firebase.** Firebase's free plan (Spark) refuses Android apps as "executable files", so `**/*.apk` is in the hosting ignore list and the download button links to the file in the repository (`raw.githubusercontent.com/EldiTech/Quick-Serve/main/Products/downloads/QuickServe.apk`). To release a new build: run the two steps under "The app download", then `git add Products/downloads`, commit and push. The button gets the new file within minutes. Each committed build adds about 60 MB to the repository for good, so release only builds you mean to hand out. (If the project moves to the Blaze plan, the file can be hosted here instead.)
 
 ## Accounts
 

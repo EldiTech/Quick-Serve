@@ -39,3 +39,9 @@ for (const page of ['index.html', 'signup.html', 'download.html']) {
 test('the store manager does load it (the check can see imports)', () => {
   assert.ok(loads('manage.html').includes('firebase-config.js'));
 });
+
+test('the download button links to the app file in the GitHub repository', () => {
+  const html = readFileSync(join(root, 'download.html'), 'utf8');
+  const href = /id="dl-button"\s+href="([^"]+)"/.exec(html)?.[1];
+  assert.match(href, /^https:\/\/raw\.githubusercontent\.com\/EldiTech\/Quick-Serve\/main\/Products\/downloads\/QuickServe\.apk$/);
+});
