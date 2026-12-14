@@ -4,7 +4,8 @@
 // Addresses: /         the landing page (index.html)
 //            /signup   creating a customer account (signup.html)
 //            /download the app's download page (download.html); the file is downloads/QuickServe.apk
-//            /manage   the store manager, for store owners (manage.html)
+//            /store    store owners run their store: orders, menu, settings (store.html)
+//            /manage   the staff store manager (manage.html)
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -65,5 +66,5 @@ createServer(async (req, res) => {
     res.writeHead(404).end('Not found');
   }
 }).listen(port, '127.0.0.1', () => {
-  console.log(`QuickServe: http://localhost:${port}  (store manager: http://localhost:${port}/manage)`);
+  console.log(`QuickServe: http://localhost:${port}  (store owners: http://localhost:${port}/store, staff: http://localhost:${port}/manage)`);
 });

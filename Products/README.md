@@ -1,17 +1,18 @@
 # QuickServe website and store manager
 
-Four pages, served from this folder. They run on this computer only: the server answers on 127.0.0.1, so nothing outside this computer can reach them.
+Five pages, served from this folder. They run on this computer only: the server answers on 127.0.0.1, so nothing outside this computer can reach them.
 
 | Address | What it is | For |
 |---|---|---|
 | http://localhost:5173/ | The landing page: what QuickServe is, how ordering works, the stores (live from the app), and a section for store owners. | Everyone |
 | http://localhost:5173/signup | Create an account: the same customer account the app makes. | Customers |
 | http://localhost:5173/download | The app's download page: the Android app file, how to install it, and answers to common questions. | Customers |
-| http://localhost:5173/manage | The store manager: stores, menus and add-ons. | Store owners only |
+| http://localhost:5173/store | Run your store: orders, menu, settings. | Store owners linked in the app |
+| http://localhost:5173/manage | The store manager: stores, menus and add-ons. | QuickServe staff only |
 
 ## Run it
 
-Double-click `tools/start.cmd` (or run `node tools/serve.mjs` from this folder). It opens the landing page. The store manager is one click away (**Owner sign in**) or at http://localhost:5173/manage.
+Double-click `tools/start.cmd` (or run `node tools/serve.mjs` from this folder). It opens the landing page. Store owners sign in from there (**Store owner sign in**, which opens http://localhost:5173/store). The staff store manager has no link: open http://localhost:5173/manage.
 
 Owner sign-in: username `admin`, password `admin`.
 
@@ -30,7 +31,7 @@ Notes: the release build is currently signed with the debug key (`android/app/bu
 
 ## Putting it online
 
-The public pages (landing, sign-up, download) are on Firebase Hosting: https://quick-serve-7ec9c.web.app. `firebase.json` lists what is left out: **the store manager (`manage.html`, `js/manage.js`), `js/firebase/firebase-config.js` and the `tools/` and `test/` folders never go online**, because that config file holds the owner login. So "Owner sign in" works only on this computer, and on the live site `/manage` is a 404. Run the store manager here with `tools/start.cmd`.
+The public pages (landing, sign-up, download, store owners) are on Firebase Hosting: https://quick-serve-7ec9c.web.app. `firebase.json` lists what is left out: **the store manager (`manage.html`, `js/manage.js`), `js/firebase/firebase-config.js` and the `tools/` and `test/` folders never go online**, because that config file holds the owner login. So the staff store manager works only on this computer, and on the live site `/manage` is a 404. Run the store manager here with `tools/start.cmd`.
 
 To redeploy: `npx firebase-tools deploy --only hosting` from the project folder (sign in first with `firebase login`).
 
@@ -39,7 +40,7 @@ To redeploy: `npx firebase-tools deploy --only hosting` from the project folder 
 ## Accounts
 
 - **Create account** (`/signup`) makes a customer account, saved the way the app saves one: a Firebase account plus `users/{uid}` with `name`, `email`, `phone` and `createdAt`. Passwords need 8+ characters. Firebase emails a link to confirm the address; the person then logs in to the QuickServe app with that email.
-- **Owner sign in** (`/manage`) lets in store owners only. A customer account that tries is told "… isn't a store owner account, so it can't open the store manager" and is signed out.
+- **Staff sign in** (`/manage`, opened by its address) lets in QuickServe staff only. A customer account that tries is told "… isn't a store owner account, so it can't open the store manager" and is signed out.
 - An owner is a Firebase account with a document in the `admins` collection, named by the account's uid. **No page can make one**: `firestore.rules` lets no browser write `admins`. Owners are added by hand, in the Firebase console (or with the project's admin credentials).
 - Today there is one owner, the `admin` login. Every owner can edit every store.
 - Signing up on one tab never signs out an owner on another: the sign-up page keeps the new account in memory only, and signs it out when done.
@@ -50,6 +51,15 @@ To redeploy: `npx firebase-tools deploy --only hosting` from the project folder 
 - Owners who have their own Firebase account sign in with their email and password instead.
 - That Firebase user is listed in `admins`, which is what lets it write stores. To revoke access, delete its document there (or the user in Firebase Auth).
 - `js/firebase/firebase-config.js` holds the owner login. The public pages never load it: they use `js/firebase/firebase-public.js`, the project's public web settings (a test checks this). The store manager does load it, so anyone who can open `/manage` can download it. That is fine while the server only answers on this computer. **Before putting these pages online, change that password and move the login off the page.**
+
+## Store owners (`/store`)
+
+- **Who can sign in:** anyone with a QuickServe app account that is linked to a store. Owners link their account in the app with an invite code from QuickServe (**Profile → I run a store**). They sign in here with the same email and password. An account with no store is told how to link it in the app; the website can't link one. An owner of more than one store picks which to run, and can switch.
+- **Orders:** the store's orders, live, in five columns: New, To prepare, Preparing, Ready and Done today (since midnight, Manila time). Search by pickup code. Click an order to see its items, the customer (with Call), the GCash receipt (click to enlarge) and the next step: Payment received, Payment not found (with a reason), Start preparing, Ready for pickup, Picked up, or Decline (with a reason). Same steps and words as the app. If the order changed on another device first, the tap changes nothing and says so.
+- **Ringing:** a chime plays when an order arrives or a receipt comes in, but only while the page is open, and only after the page has been clicked once (browsers block sound until then). If it was blocked, a **Turn on order sound** button appears. The tab's title shows how many receipts are waiting, e.g. `(2) Orders · QuickServe`.
+- **Menu:** each item's Available / Sold out switch.
+- **Settings:** pause new orders, preparation time (1–240 minutes), how many days ahead customers must order (0–30), and the GCash QR picture, number and name customers pay to.
+- It loads only the public settings (`js/firebase/firebase-public.js`), so it goes online with the public pages. Everything it changes, the database rules already let a store's owner change.
 
 ## Using the store manager
 
