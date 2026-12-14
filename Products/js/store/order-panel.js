@@ -63,6 +63,8 @@ export function openOrder(orderId, ctx) {
   let attempts = 0;        // counts changes tried, so a late answer can tell it's the latest
   let receiptKey = null;   // which receipt is showing (it changes with the payment)
   let receiptUrl = null;
+  let receiptBlob = null;  // kept so the large view can have its own copy
+  let big = null;          // the large receipt, while it is open
   let receiptState = 'none'; // none | loading | shown | failed
 
   const code = h('span');
@@ -97,6 +99,7 @@ export function openOrder(orderId, ctx) {
     if (closed) return;
     closed = true;
     stop();
+    big?.close(); // releases its own picture
     if (receiptUrl) URL.revokeObjectURL(receiptUrl);
     if (dialog.open) dialog.close();
     dialog.remove();
@@ -124,7 +127,8 @@ export function openOrder(orderId, ctx) {
       const data = snap.data();
       if (!data?.data) throw new Error('no receipt');
       if (receiptUrl) URL.revokeObjectURL(receiptUrl);
-      receiptUrl = URL.createObjectURL(new Blob([data.data.toUint8Array()], { type: data.type || 'image/jpeg' }));
+      receiptBlob = new Blob([data.data.toUint8Array()], { type: data.type || 'image/jpeg' });
+      receiptUrl = URL.createObjectURL(receiptBlob);
       receiptState = 'shown';
       render();
     }).catch((err) => {
@@ -146,15 +150,24 @@ export function openOrder(orderId, ctx) {
       h('img', { src: receiptUrl, alt: '', width: 160, height: 220 }));
   }
 
+  // The large view has its own picture URL, so a new receipt arriving while
+  // it is open can't blank it; it shows the new one when opened again.
   function enlarge() {
-    const big = h('dialog', { class: 'modal receipt-big', 'aria-label': 'GCash receipt' },
-      h('div', { class: 'receipt-big__picture' }, h('img', { src: receiptUrl, alt: 'GCash receipt' })),
+    if (!receiptBlob || big) return;
+    const url = URL.createObjectURL(receiptBlob);
+    const view = h('dialog', { class: 'modal receipt-big', 'aria-label': 'GCash receipt' },
+      h('div', { class: 'receipt-big__picture' }, h('img', { src: url, alt: 'GCash receipt' })),
       h('footer', { class: 'modal__foot' }, h('div', { class: 'modal__actions' },
-        h('button', { class: 'btn btn--primary', type: 'button', onclick: () => big.close() }, h('span', { class: 'btn__label' }, 'Close')))));
-    big.addEventListener('click', (e) => { if (e.target === big) big.close(); });
-    big.addEventListener('close', () => big.remove());
-    document.body.append(big);
-    big.showModal();
+        h('button', { class: 'btn btn--primary', type: 'button', onclick: () => view.close() }, h('span', { class: 'btn__label' }, 'Close')))));
+    view.addEventListener('click', (e) => { if (e.target === view) view.close(); });
+    view.addEventListener('close', () => {
+      URL.revokeObjectURL(url);
+      view.remove();
+      if (big === view) big = null;
+    });
+    big = view;
+    document.body.append(view);
+    view.showModal();
   }
 
   // ---------------------------------------------------------------- changes
