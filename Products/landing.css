@@ -19,6 +19,7 @@ section[id] { scroll-margin-top: 64px; }
 .topnav { display: flex; gap: 4px; margin-left: 28px; }
 .topnav__link {
   padding: 8px 12px; border-radius: 10px; color: #c3d3ef; font-size: 15px; font-weight: 700; text-decoration: none;
+  white-space: nowrap; /* a link never breaks onto two lines; the nav hides instead when it runs out of room */
   transition: background-color var(--fast), color var(--fast);
 }
 .topnav__link:hover { color: #fff; background: rgba(255, 255, 255, .08); }
@@ -57,6 +58,13 @@ section[id] { scroll-margin-top: 64px; }
 .hero__line { display: block; }
 .hero__lead { margin-top: 32px; max-width: 30em; font-size: clamp(18px, 1.5vw, 21px); line-height: 1.55; color: #c9d8f3; }
 .hero__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
+/* Three buttons need about 650px. Narrower than that they used to wrap and strand the last one on its own row;
+   now the main button takes a full row and the other two share the row below. */
+.hero__copy { container-type: inline-size; }
+@container (max-width: 650px) {
+  .hero__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero__actions .btn:first-child { grid-column: 1 / -1; }
+}
 .hero__visual { display: grid; justify-items: center; }
 
 /* The phone, drawing the app's guest Home (lib/home/home_screen.dart) */
@@ -258,15 +266,21 @@ html:not(.js) .store-list { display: none; }
 .footer { padding: 72px 0 32px; background: var(--navy); color: #fff; overflow: hidden; }
 .footer__top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 32px; }
 .footer__line { margin-top: 14px; color: #c3d3ef; }
-.footer__nav { display: flex; flex-wrap: wrap; gap: 8px 28px; align-content: flex-start; max-width: 640px; }
-.footer__nav a { color: #fff; font-weight: 700; text-decoration: none; }
+/* Six links fit on one row beside the brand (needs about 1070px of page). Narrower than that,
+   the media queries below stack the nav under the brand. The links' padding makes each one a
+   38px-tall target whose text lines up with the middle of the 38px logo. */
+.footer__nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 28px; align-self: flex-start; }
+.footer__nav a { padding: 8px 0; color: #fff; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .footer__nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
-/* The word is 5.19em wide, so 19% of its box's width fills the box: no overflow at any width.
-   The bottom padding makes room for the Q's tail, which hangs below the tight line. */
+/* The word is 5.19em wide, so about 19% of its box's width fills the box at any width (cqw = the box's width).
+   The bottom padding makes room for the Q's tail, which hangs below the tight line.
+   The letters themselves (not the text box) should span the page's content width, like the text above and below:
+   the Q has about .045em of empty space on its left, so the word shifts left by that, and is 1.9% bigger
+   (19.36 rather than 19) to make up the width the right-hand side was short. */
 .footer__mark { container-type: inline-size; margin: 64px 0 20px; }
 .footer__word {
-  padding-bottom: .16em;
-  font-size: clamp(56px, 15.6vw, 228px); font-size: 19cqw; font-weight: 1000; line-height: .8;
+  padding-bottom: .16em; margin-left: -.045em;
+  font-size: clamp(56px, 15.9vw, 232px); font-size: 19.36cqw; font-weight: 1000; line-height: .8;
   letter-spacing: -.045em; color: var(--sky); white-space: nowrap;
 }
 .footer__legal { font-size: 14px; color: #9fb4dc; }
@@ -277,14 +291,28 @@ html:not(.js) .store-list { display: none; }
   .hero__inner { grid-template-columns: minmax(0, 1fr) 320px; }
   .phone { zoom: .9; }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 24px; }
+  .store-item__cat { font-size: 13px; } /* "Food & Beverages" would wrap in the narrower cards */
+}
+
+@media (max-width: 1120px) {
+  .footer__top { flex-direction: column; }
+  .footer__nav { justify-content: flex-start; }
+}
+
+@media (max-width: 1099px) {
+  .topnav { display: none; } /* the logo, four links and three buttons need about 1010px */
+}
+
+@media (max-width: 800px) {
+  /* One row of six links needs about 780px of window (with a scrollbar); below that, a neat 3 x 2 grid
+     instead of a row that wraps and strands its last link. */
+  .footer__nav { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 32px; }
 }
 
 @media (max-width: 1023px) {
-  .topnav { display: none; }
   .stores__inner { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .stores__head { position: static; }
   .owners__inner { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'copy' 'demo'; gap: 48px; }
-  .demo { max-width: 560px; }
 }
 
 @media (max-width: 899px) {
@@ -318,7 +346,9 @@ html:not(.js) .store-list { display: none; }
   .perks { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .owners__actions .btn { flex: 1 1 100%; }
   .demo__panel { padding: 16px; }
-  .footer__top { flex-direction: column; }
+  /* Two tidy columns instead of a ragged 3/2/1 wrap, with thumb-sized rows */
+  .footer__nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; width: 100%; }
+  .footer__nav a { padding: 11px 0; }
 }
 
 /* ---------------------------------------------------------------- motion

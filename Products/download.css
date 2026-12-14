@@ -12,8 +12,8 @@
 
 .dl-get { display: grid; justify-items: start; gap: 14px; margin-top: 40px; }
 .dl-meta { font-size: 15px; font-weight: 700; color: #c9d8f3; font-variant-numeric: tabular-nums; }
-.dl-device { max-width: 32em; font-size: 15px; line-height: 1.5; color: #c9d8f3; }
-.dl-alt { margin-top: 10px; max-width: 32em; font-size: 15px; line-height: 1.5; color: #c9d8f3; }
+.dl-device { max-width: 32em; font-size: 15px; line-height: 1.5; color: #c9d8f3; text-wrap: pretty; }
+.dl-alt { margin-top: 10px; max-width: 32em; font-size: 15px; line-height: 1.5; color: #c9d8f3; text-wrap: pretty; } /* pretty: no single word left alone on the last line */
 .dl-alt a { color: #fff; font-weight: 800; text-underline-offset: 3px; }
 .dl-status {
   display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: var(--r-lg);
@@ -45,7 +45,7 @@
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
   background: var(--navy); color: #fff; font-size: 22px; font-weight: 900;
 }
-.dl-step__title { margin-top: 24px; font-size: 22px; font-weight: 900; line-height: 1.2; color: var(--navy); }
+.dl-step__title { margin-top: 24px; font-size: 22px; font-weight: 900; line-height: 1.2; color: var(--navy); text-wrap: balance; }
 .dl-step__text { margin-top: 8px; font-size: 16px; line-height: 1.6; color: var(--text-2); }
 .dl-step__text b { color: var(--ink); font-weight: 800; }
 .dl-step__text a { font-weight: 800; }
@@ -86,7 +86,6 @@
 @media (max-width: 600px) {
   .dl-get { justify-items: stretch; }
   .dl-get .btn { width: 100%; }
-  .dl-meta, .dl-alt, .dl-device { text-align: center; }
   .know__list { gap: 28px; }
   .know__list.perks { grid-template-columns: minmax(0, 1fr); }
 }
