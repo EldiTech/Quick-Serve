@@ -1,2 +1,298 @@
-// Placeholder until the order panel is built.
-export function openOrder() {}
+// One order, live, for the store: who it's for and when, what to make, the
+// payment to check, and the next step. A port of the app's
+// lib/store_side/store_order_screen.dart. Opens as a side panel (full screen
+// on a phone) over the board.
+
+import {
+  doc, getDoc, onSnapshot, runTransaction, serverTimestamp,
+} from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import {
+  orderOf, nextStep, storeChip, clipReason, stillAsSeen, itemLine, pickupLong, pesos,
+  rejectPaymentChange, declineChange, DECLINE_REASONS, MAX_REASON,
+  NOT_SAVED, ORDER_CHANGED, REASON_ERROR,
+} from '../lib/orders.js';
+import { formatPhone } from '../lib/owner-settings.js';
+import { h, show, icon } from '../lib/dom.js';
+
+const TIMEOUT_MS = 15_000;
+
+/**
+ * Moves the order, as the owner saw it, by `change`. Re-reads it in a
+ * transaction and writes only if its status and payment are still what the
+ * owner saw. Throws Error(ORDER_CHANGED) when someone moved it first, and
+ * Error(NOT_SAVED) when it couldn't be saved.
+ */
+export async function changeOrder(db, seen, change) {
+  const ref = doc(db, 'orders', seen.id);
+  let moved;
+  let timer;
+  try {
+    moved = await Promise.race([
+      runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists() || !stillAsSeen(seen, orderOf(snap.id, snap.data()))) return true;
+        tx.update(ref, { ...change, updatedAt: serverTimestamp() });
+        return false;
+      }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS); }),
+    ]);
+  } catch (err) {
+    console.error('Order not changed', err);
+    throw new Error(NOT_SAVED);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (moved) throw new Error(ORDER_CHANGED);
+}
+
+const CHIP_TONE = {
+  'Check payment': 'chip--act', 'Payment not found': 'chip--bad', 'Ready for pickup': 'chip--ok',
+  'Waiting for payment': 'chip--plain', 'Picked up': 'chip--plain', Declined: 'chip--plain', Cancelled: 'chip--plain',
+};
+
+let open = null; // the panel showing now: {close()}
+
+/** Closes the order panel, if one is open. */
+export function closeOrder() {
+  open?.close();
+}
+
+/** Opens one order over the board. */
+export function openOrder(orderId, ctx) {
+  closeOrder();
+  const { db } = ctx;
+  let order = null;        // as last heard
+  let busy = false;        // a change is on its way
+  let message = null;      // the last change's error, shown under the buttons
+  let receiptKey = null;   // which receipt is showing (it changes with the payment)
+  let receiptUrl = null;
+  let receiptState = 'none'; // none | loading | shown | failed
+
+  const code = h('span');
+  const title = h('h2', { class: 'modal__title', id: 'order-title' }, 'Order ', code);
+  const body = h('div', { class: 'modal__body order-panel__body' });
+  const foot = h('footer', { class: 'modal__foot order-panel__foot' });
+  const dialog = h('dialog', { class: 'modal order-panel', 'aria-labelledby': 'order-title' },
+    h('header', { class: 'modal__head' }, title,
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: () => close() }, icon('close'))),
+    body, foot);
+  document.body.append(dialog);
+
+  // A click on the dimmed board closes the panel.
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) close(); });
+  dialog.addEventListener('close', () => close());
+
+  const stop = onSnapshot(doc(db, 'orders', orderId), (snap) => {
+    order = snap.exists() ? orderOf(snap.id, snap.data()) : null;
+    if (!order) { problem("This order isn't there any more."); return; }
+    render();
+  }, (err) => {
+    console.error('Order failed to load', err);
+    problem("Couldn't load this order. Check your connection.");
+  });
+
+  code.textContent = orderId ? orderOf(orderId, {}).code : '';
+  body.replaceChildren(h('p', { class: 'owner-note', role: 'status' }, 'Loading the order…'));
+  dialog.showModal();
+
+  let closed = false;
+  function close() {
+    if (closed) return;
+    closed = true;
+    stop();
+    if (receiptUrl) URL.revokeObjectURL(receiptUrl);
+    if (dialog.open) dialog.close();
+    dialog.remove();
+    if (open?.close === close) open = null;
+    // Back to the order's card (the board may have redrawn it).
+    document.querySelector(`.order-card[data-id="${CSS.escape(orderId)}"]`)?.focus();
+  }
+  open = { close };
+
+  function problem(text) {
+    body.replaceChildren(h('div', { class: 'state-card order-panel__problem' },
+      h('p', { class: 'state-card__title' }, text)));
+    foot.replaceChildren();
+  }
+
+  // ---------------------------------------------------------------- receipt
+
+  function loadReceipt() {
+    const key = `${order.id}/${order.payment}/${order.updatedAt?.getTime() ?? ''}`;
+    if (key === receiptKey) return; // a failure waits for Try again
+    receiptKey = key;
+    receiptState = 'loading';
+    getDoc(doc(db, 'orders', order.id, 'files', 'receipt')).then((snap) => {
+      if (closed || key !== receiptKey) return;
+      const data = snap.data();
+      if (!data?.data) throw new Error('no receipt');
+      if (receiptUrl) URL.revokeObjectURL(receiptUrl);
+      receiptUrl = URL.createObjectURL(new Blob([data.data.toUint8Array()], { type: data.type || 'image/jpeg' }));
+      receiptState = 'shown';
+      render();
+    }).catch((err) => {
+      if (closed || key !== receiptKey) return;
+      console.error('Receipt failed to load', err);
+      receiptState = 'failed';
+      render();
+    });
+  }
+
+  function receipt() {
+    if (receiptState === 'loading') return h('p', { class: 'receipt__note', role: 'status' }, 'Loading the receipt…');
+    if (receiptState === 'failed') {
+      return h('p', { class: 'receipt__note' }, "Couldn't load the receipt. ",
+        h('button', { class: 'link', type: 'button', onclick: () => { receiptKey = null; loadReceipt(); render(); } }, 'Try again'));
+    }
+    if (receiptState !== 'shown') return null;
+    return h('button', { class: 'receipt', type: 'button', 'aria-label': 'GCash receipt. Click to see it large.', onclick: enlarge },
+      h('img', { src: receiptUrl, alt: '', width: 160, height: 220 }));
+  }
+
+  function enlarge() {
+    const big = h('dialog', { class: 'modal receipt-big', 'aria-label': 'GCash receipt' },
+      h('div', { class: 'receipt-big__picture' }, h('img', { src: receiptUrl, alt: 'GCash receipt' })),
+      h('footer', { class: 'modal__foot' }, h('div', { class: 'modal__actions' },
+        h('button', { class: 'btn btn--primary', type: 'button', onclick: () => big.close() }, h('span', { class: 'btn__label' }, 'Close')))));
+    big.addEventListener('click', (e) => { if (e.target === big) big.close(); });
+    big.addEventListener('close', () => big.remove());
+    document.body.append(big);
+    big.showModal();
+  }
+
+  // ---------------------------------------------------------------- changes
+
+  async function send(seen, change) {
+    busy = true;
+    message = null;
+    render();
+    try {
+      await changeOrder(db, seen, change);
+    } catch (err) {
+      message = err.message === ORDER_CHANGED ? ORDER_CHANGED : NOT_SAVED;
+    } finally {
+      busy = false;
+      if (!closed) render();
+    }
+  }
+
+  async function paymentNotFound(seen) {
+    const note = await askReason({ title: "Why couldn't you find the payment?" });
+    if (note !== null && !closed) send(seen, rejectPaymentChange(seen, note));
+  }
+
+  async function decline(seen) {
+    const reason = await askReason({ title: 'Why are you declining?', quickPicks: DECLINE_REASONS });
+    if (reason !== null && !closed) send(seen, declineChange(reason));
+  }
+
+  // ---------------------------------------------------------------- drawing
+
+  function render() {
+    const o = order;
+    if (!o) return;
+    code.textContent = o.code;
+    const ended = o.status === 'declined' || o.status === 'cancelled';
+    const paid = o.payment === 'checking' || o.payment === 'received';
+    const chip = storeChip(o);
+    if (o.payment !== 'due') loadReceipt();
+
+    const items = h('div', { class: 'order-items' },
+      o.items.map((it) => h('div', { class: 'order-items__row' },
+        h('div', {}, h('p', { class: 'order-items__name' }, itemLine(it)),
+          it.note ? h('p', { class: 'order-items__note' }, it.note) : null),
+        h('p', { class: 'order-items__money' }, pesos(it.lineTotal)))),
+      h('div', { class: 'order-items__total' }, h('span', {}, 'Total'), h('span', {}, pesos(o.total))));
+
+    const phone = o.customerPhone;
+    body.replaceChildren(...[
+      h('span', { class: `chip ${CHIP_TONE[chip] ?? ''}` }, chip),
+      o.status === 'declined' && o.reason ? h('p', { class: 'order-panel__strong' }, `Reason: “${o.reason}”`) : null,
+      ended && paid ? h('p', { class: 'order-panel__quiet' }, `If the payment arrived, send ${pesos(o.total)} back by GCash.`) : null,
+      h('div', { class: 'order-customer' },
+        h('span', { class: 'order-customer__icon' }, icon('user')),
+        h('div', { class: 'order-customer__who' },
+          h('p', { class: 'order-customer__name' }, o.customerName || 'Customer'),
+          phone ? h('p', { class: 'order-customer__phone' }, formatPhone(phone)) : null),
+        phone ? h('a', { class: 'btn btn--secondary btn--sm', href: `tel:${phone.replace(/[^0-9+]/g, '')}` },
+          icon('phone'), h('span', { class: 'btn__label' }, 'Call')) : null),
+      h('p', { class: 'order-panel__strong' }, `Pickup: ${pickupLong(o, new Date())}`),
+      items,
+      o.payment !== 'due' ? h('div', { class: 'pay-box' },
+        h('p', { class: 'pay-box__amount' }, `Amount to check in GCash: ${pesos(o.total)}`),
+        receipt(),
+        h('p', { class: 'order-panel__strong' }, o.paymentRef ? `Reference: ${o.paymentRef}` : 'No reference number'),
+        o.payment === 'rejected' && o.paymentNote
+          ? h('p', { class: 'pay-box__note' }, `Payment not found: “${o.paymentNote}”`) : null) : null,
+    ].filter(Boolean));
+
+    const step = nextStep(o);
+    const buttons = [];
+    if (step.waiting) buttons.push(h('p', { class: 'order-next__waiting' }, step.waiting));
+    if (step.forward) {
+      const { change } = step.forward;
+      buttons.push(h('button', { class: 'btn btn--primary btn--lg btn--block', type: 'button', disabled: busy, onclick: () => send(o, change) },
+        h('span', { class: 'btn__label' }, step.forward.label)));
+    }
+    if (step.canReject) {
+      buttons.push(h('button', { class: 'btn btn--secondary btn--lg btn--block', type: 'button', disabled: busy, onclick: () => paymentNotFound(o) },
+        h('span', { class: 'btn__label' }, 'Payment not found')));
+    }
+    if (step.canDecline) {
+      buttons.push(h('button', { class: 'btn order-next__decline', type: 'button', disabled: busy, onclick: () => decline(o) },
+        h('span', { class: 'btn__label' }, 'Decline order')));
+    }
+    if (message) buttons.push(h('p', { class: 'order-next__error', role: 'alert' }, message));
+    foot.replaceChildren(...(buttons.length ? [h('div', { class: 'order-next' }, buttons)] : []));
+    show(foot, buttons.length > 0);
+  }
+}
+
+/**
+ * Asks for a reason (1–120 characters). Resolves the reason, or null when
+ * the owner cancels.
+ */
+function askReason({ title, quickPicks = [] }) {
+  return new Promise((resolve) => {
+    let result = null;
+    const input = h('input', { class: 'input', id: 'reason-input', maxlength: MAX_REASON, autocomplete: 'off' });
+    const error = h('p', { class: 'field__error', hidden: true });
+    const picks = quickPicks.map((p) => h('button', {
+      class: 'reason-pick', type: 'button', 'aria-pressed': 'false',
+      onclick: () => { input.value = p; mark(); input.focus(); },
+    }, p));
+    const mark = () => {
+      for (const b of picks) b.setAttribute('aria-pressed', String(b.textContent === input.value.trim()));
+      show(error, false);
+      input.removeAttribute('aria-invalid');
+    };
+    input.addEventListener('input', mark);
+    const form = h('form', { class: 'modal__form', novalidate: true },
+      h('header', { class: 'modal__head' }, h('h2', { class: 'modal__title', id: 'reason-title' }, title)),
+      h('div', { class: 'modal__body' },
+        picks.length ? h('div', { class: 'reason-picks' }, picks) : null,
+        h('div', { class: 'field' },
+          h('label', { class: 'field__label', for: 'reason-input' }, 'Reason'), input, error)),
+      h('footer', { class: 'modal__foot' }, h('div', { class: 'modal__actions' },
+        h('button', { class: 'btn btn--secondary', type: 'button', onclick: () => dialog.close() }, h('span', { class: 'btn__label' }, 'Cancel')),
+        h('button', { class: 'btn btn--primary', type: 'submit' }, h('span', { class: 'btn__label' }, 'Send')))));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const reason = clipReason(input.value);
+      if (reason === null) {
+        error.textContent = REASON_ERROR;
+        show(error, true);
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+        return;
+      }
+      result = reason;
+      dialog.close();
+    });
+    const dialog = h('dialog', { class: 'modal modal--sm', 'aria-labelledby': 'reason-title' }, form);
+    dialog.addEventListener('close', () => { dialog.remove(); resolve(result); });
+    document.body.append(dialog);
+    dialog.showModal();
+    input.focus();
+  });
+}

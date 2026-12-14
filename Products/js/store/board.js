@@ -12,7 +12,7 @@ import {
 } from '../lib/orders.js';
 import { h, show, icon } from '../lib/dom.js';
 import { ring, allowSound } from '../lib/ring.js';
-import { openOrder } from './order-panel.js';
+import { openOrder, closeOrder } from './order-panel.js';
 
 /** A chip's look, by its words. */
 const CHIP_TONE = {
@@ -180,6 +180,7 @@ export function mountBoard(el, ctx) {
 
   return {
     stop() {
+      closeOrder();
       stopCurrent?.(); stopRecent?.();
       clearInterval(tick);
       document.removeEventListener('pointerdown', unlock);
