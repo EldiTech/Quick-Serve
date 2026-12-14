@@ -3,8 +3,9 @@
 // lib/store_side/store_settings.dart; the owner rules allow exactly these.
 
 import {
-  collection, doc, getDoc, updateDoc, runTransaction, serverTimestamp, Bytes,
+  collection, doc, getDoc, runTransaction, serverTimestamp, Bytes,
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import { saveFields } from './save.js';
 import {
   gcashNumber, gcashName, wholeIn, formatPhone, fitWithin, smallEnough,
   PREP, LEAD, GCASH_NUMBER, GCASH_NAME, MAX_QR_BYTES, CHOOSE_QR, QR_TOO_BIG,
@@ -93,9 +94,8 @@ export function mountSettings(el, ctx) {
     pausing = on;
     pauseStatus.set('');
     try {
-      await inTime(updateDoc(storeRef, { paused: on, updatedAt: serverTimestamp() }));
-    } catch (err) {
-      console.error('Pause not saved', err);
+      await saveFields(db, storeRef, { paused: on });
+    } catch {
       pausing = null;
       pause.checked = store?.paused === true;
       pauseStatus.set(NOT_SAVED, 'error');
@@ -131,11 +131,10 @@ export function mountSettings(el, ctx) {
     timingSave.disabled = true;
     timingStatus.set('Saving…', 'info');
     try {
-      await inTime(updateDoc(storeRef, { prepMinutes: p, leadDays: l, updatedAt: serverTimestamp() }));
+      await saveFields(db, storeRef, { prepMinutes: p, leadDays: l });
       timingDirty = false;
       timingStatus.set('Saved');
-    } catch (err) {
-      console.error('Timing not saved', err);
+    } catch {
       timingStatus.set(NOT_SAVED, 'error');
     } finally {
       timingSave.disabled = false;

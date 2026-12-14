@@ -2,8 +2,9 @@
 // section. A port of the app's lib/store_side/menu_switches.dart.
 
 import {
-  collection, doc, onSnapshot, updateDoc, serverTimestamp,
+  collection, doc, onSnapshot,
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
+import { saveFields } from './save.js';
 import { menuGroups } from '../lib/owner-menu.js';
 import { pesos, NOT_SAVED } from '../lib/orders.js';
 import { h, show, icon } from '../lib/dom.js';
@@ -54,9 +55,8 @@ export function mountMenu(el, ctx) {
     failed.delete(item.id);
     render();
     try {
-      await updateDoc(doc(db, 'stores', storeId, 'menu', item.id), { available: on, updatedAt: serverTimestamp() });
-    } catch (err) {
-      console.error('Menu item not changed', err);
+      await saveFields(db, doc(db, 'stores', storeId, 'menu', item.id), { available: on });
+    } catch {
       // Back as the menu has it, unless it was flipped again meanwhile. (The
       // local copy may already have shown the flip and cleared it from
       // flipped before the refusal came.)
