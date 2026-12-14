@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- QuickServe paper colour, sampled from the logo. -->
+    <color name="qs_paper">#F4F8FF</color>
+    <color name="ic_launcher_background">#F4F8FF</color>
+</resources>

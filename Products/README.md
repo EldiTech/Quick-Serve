@@ -1,0 +1,67 @@
+# QuickServe website and store manager
+
+Three pages, served from this folder. They run on this computer only: the server answers on 127.0.0.1, so nothing outside this computer can reach them.
+
+| Address | What it is | For |
+|---|---|---|
+| http://localhost:5173/ | The landing page: what QuickServe is, how ordering works, the stores (live from the app), and a section for store owners. | Everyone |
+| http://localhost:5173/signup | Create an account: the same customer account the app makes. | Customers |
+| http://localhost:5173/manage | The store manager: stores, menus and add-ons. | Store owners only |
+
+## Run it
+
+Double-click `start.cmd` (or run `node serve.mjs`). It opens the landing page. The store manager is one click away (**Owner sign in**) or at http://localhost:5173/manage.
+
+Owner sign-in: username `admin`, password `admin`.
+
+## Accounts
+
+- **Create account** (`/signup`) makes a customer account, saved the way the app saves one: a Firebase account plus `users/{uid}` with `name`, `email`, `phone` and `createdAt`. Passwords need 8+ characters. Firebase emails a link to confirm the address; the person then logs in to the QuickServe app with that email.
+- **Owner sign in** (`/manage`) lets in store owners only. A customer account that tries is told "… isn't a store owner account, so it can't open the store manager" and is signed out.
+- An owner is a Firebase account with a document in the `admins` collection, named by the account's uid. **No page can make one**: `firestore.rules` lets no browser write `admins`. Owners are added by hand, in the Firebase console (or with the project's admin credentials).
+- Today there is one owner, the `admin` login. Every owner can edit every store.
+- Signing up on one tab never signs out an owner on another: the sign-up page keeps the new account in memory only, and signs it out when done.
+
+## How sign-in works
+
+- `admin` / `admin` is only a gate on the page (see `firebase-config.js`). Firebase itself needs passwords of 6+ characters, so behind the gate the page signs in to Firebase as `admin@quickserve.local`, using a long random password stored in `firebase-config.js`.
+- Owners who have their own Firebase account sign in with their email and password instead.
+- That Firebase user is listed in `admins`, which is what lets it write stores. To revoke access, delete its document there (or the user in Firebase Auth).
+- `firebase-config.js` holds the owner login. The landing and sign-up pages never load it: they use `firebase-public.js`, the project's public web settings (a test checks this). The store manager does load it, so anyone who can open `/manage` can download it. That is fine while the server only answers on this computer. **Before putting these pages online, change that password and move the login off the page.**
+
+## Using the store manager
+
+- **Stores** (the first screen) shows every store as it appears in the app. Search or filter by Food / Beverages, then click a store to manage it. **Add store** is at the top right.
+- **A store's page** has the store's details on the left (with **Edit store**) and two tabs on the right: **Products** and **Add-ons**. Flip a product's switch to mark it sold out or back in stock; it updates the app straight away.
+- Every form shows a live preview of how the store or product will look in the app.
+- **Invite owner** (under Edit store) links a store's owner to the store, so they can take its orders in the app. It makes a one-time code, valid for 7 days, and shows it with a **Copy** button. Send it to the owner. They sign in to the QuickServe app, open **Profile**, tap **I run a store** and type the code. A code works once; press **Invite owner** again for another person or a new code.
+
+## How it works
+
+- Stores are documents in the `stores` collection of the `default` database. The app, the landing page and the store manager all listen to that collection live, so a new store appears everywhere straight away. They list stores the same way: by `order`, then by name.
+- Each store has `name`, `category`, `tile` (royal, bun, navy, sky or lettuce), `order` and `createdAt`.
+- `pickupNote` (optional, up to 200 characters) holds the store's terms, such as reservations and refunds. The app shows it at the top of the store page under "Before you order". Fill it in with the "Terms before ordering" box, or leave the box empty to remove it.
+- Where to find the store, set in the store form, all optional: `address` (up to 200 characters; tapping it in the app opens directions), `phone` (up to 24 characters; the app shows a **Call** button) and `geo` (`{lat, lng}`, the map pin). For the pin, copy the numbers from Google Maps (right-click the place, then click the numbers at the top) and paste them as `latitude, longitude`, e.g. `14.5995, 120.9842`. A pin outside the Philippines is refused. With a pin, directions go to that exact spot; without one, the app searches for the address. Empty a box to remove it.
+- Pickup, set in the store form: `hours` (`{mon: {open: '08:00', close: '21:00'}, …}`, Philippine time; a missing day is closed), `prepMinutes` (usual prep time, 1–240, the app assumes 15) and `leadDays` (order at least this many days ahead, 0–30). The app's checkout only offers times inside the hours, and **a store with no hours can't take orders in the app**.
+- A product's `optionGroups`: `Size` (any number of sizes; each price is the full price), then up to 7 choice groups such as Sugar or Ice (`{name, min, max, options: [{name, price, default?}]}`; prices are extras). A group is one of: customer must pick one, pick one (optional), pick up to N, or pick at least one, up to N. A product with a single size opens as One price, at that size's price. "Copy these choice groups to every product in …" gives the other products in that section the same groups (the one being edited gets them when you save it) and keeps each product's own sizes. The rules come from `lib/choices.js`.
+- `firestore.rules` (one folder up) lets only admins write stores. Anyone may read them.
+- An invite is `invites/{code}`: `{storeId, createdBy, createdAt, expiresAt, usedBy: null}`. Codes are 8 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no I, O, 0 or 1). When the owner types it, the app marks it used and adds `members/{storeId}_{uid}`, in one step. Only admins can make invites.
+- Moving between the three pages animates: the bar and the QuickServe mark stay put while the page underneath fades and settles. On the landing page, parts rise in as they come into view. With "reduce motion" turned on in the system settings, nothing moves. Without JavaScript every part of the landing page still shows.
+
+## Files
+
+- `index.html`, `landing.css`, `landing.js`: the landing page.
+- `signup.html`, `signup.js`: the sign-up page.
+- `manage.html`, `app.js`: the store manager. `styles.css` is shared by all three pages.
+- `lib/`: shared pieces. `stores.js` (how the app draws a store), `choices.js` (sizes, choice groups and pickup hours), `details.js` (the map pin and invite codes), `owner-login.js`, `account-errors.js` (Firebase errors in plain words), `validate.js` (the sign-up checks, same as the app's), `transitions.js` (page hand-offs).
+- `firebase-public.js`: public web settings, used by every page. `firebase-config.js`: adds the owner login, used by the store manager only.
+- `serve.mjs`: the local server. `/signup` serves `signup.html`, an address ending in `/` redirects to the same address without it, and its own files, this README and the tests are not served.
+- `img/menu/`: the drink photos the landing page shows (from Drip & Co's menu).
+- `test/`: run `node --test "test/*.test.mjs"` from this folder.
+
+## Earlier versions
+
+- `design/legacy/store-manager-2026-12-13-before-landing/` (one folder up): the store manager as it was just before the landing page was added.
+- `design/legacy/store-manager-2026-12-13/`: the version before that.
+
+Neither copy includes `firebase-config.js`.

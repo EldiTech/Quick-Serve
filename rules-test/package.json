@@ -1,0 +1,9 @@
+{
+  "name": "quickserve-rules-test",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.0.0"
+  }
+}

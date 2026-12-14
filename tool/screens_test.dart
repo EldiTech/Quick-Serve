@@ -1,0 +1,238 @@
+﻿// Renders the account screens to PNGs in design/screens/, with the real
+// Nunito font and Material icons, for looking at the design without a
+// phone. Not part of the test suite; run it with:
+//
+//   flutter test tool/screens_test.dart --update-goldens
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:quickserve/about/about_page.dart';
+import 'package:quickserve/account/account.dart';
+import 'package:quickserve/account/account_sheets.dart';
+import 'package:quickserve/auth/forgot_password_screen.dart';
+import 'package:quickserve/auth/sign_up_screen.dart';
+import 'package:quickserve/auth/welcome_screen.dart';
+import 'package:quickserve/account/change_password_screen.dart';
+import 'package:quickserve/shell/app_shell.dart';
+import 'package:quickserve/stores/product_data.dart';
+import 'package:quickserve/stores/store_data.dart';
+import 'package:quickserve/stores/store_repository.dart';
+import 'package:quickserve/stores/store_screen.dart';
+import 'package:quickserve/theme/app_theme.dart';
+
+import '../test/support/fake_accounts.dart';
+
+const _phone = Size(390, 844);
+
+class _NoStores implements StoreRepository {
+  @override
+  Future<Uint8List?> image(String storeId, String imageId) async => null;
+  @override
+  Stream<List<Store>> watchStores() => Stream.value(const []);
+  @override
+  Stream<List<Product>> watchMenu(String storeId) => Stream.value(const []);
+}
+
+class _OneMenu implements StoreRepository {
+  const _OneMenu(this.menu);
+  final List<Product> menu;
+  @override
+  Future<Uint8List?> image(String storeId, String imageId) async => null;
+  @override
+  Stream<List<Store>> watchStores() => Stream.value(const []);
+  @override
+  Stream<List<Product>> watchMenu(String storeId) => Stream.value(menu);
+}
+
+Future<void> _loadFonts() async {
+  final nunito = FontLoader('Nunito')..addFont(rootBundle.load('assets/fonts/Nunito.ttf'));
+  await nunito.load();
+  // flutter_tester lives in <flutter>/bin/cache/artifacts/engine/<platform>/.
+  final artifacts = File(Platform.resolvedExecutable).parent.parent.parent;
+  final icons = File('${artifacts.path}/material_fonts/materialicons-regular.otf');
+  final loader = FontLoader('MaterialIcons')
+    ..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
+  await loader.load();
+}
+
+Future<void> _show(WidgetTester tester, AccountRepository repo, Widget home,
+    {Size size = _phone}) async {
+  tester.view.devicePixelRatio = 2;
+  tester.view.physicalSize = size * 2;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(AccountScope(
+    repository: repo,
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildQuickServeTheme(),
+      home: home,
+    ),
+  ));
+  await _settle(tester);
+}
+
+/// Decodes every image on screen, then lets animations finish.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pumpAndSettle();
+}
+
+Future<void> _shoot(String name) =>
+    expectLater(find.byType(MaterialApp), matchesGoldenFile('../design/screens/$name.png'));
+
+Finder _field(String label) => find.widgetWithText(TextFormField, label);
+
+void main() {
+  setUpAll(_loadFonts);
+
+  testWidgets('store page with ordering terms', (tester) async {
+    const west = Store('West Side', 'Food', [Color(0xFFEFA45A), Color(0xFFC9772C)],
+        id: 'west-side',
+        note: 'Reserve at least 1â€“3 days ahead. A 50% downpayment confirms the order. '
+            'No cancellation, no refund.');
+    const pax = [ProductSize('10â€“15 pax', 3100), ProductSize('20â€“25 pax', 6150)];
+    await _show(
+      tester,
+      FakeAccountRepository(),
+      StoreScope(
+        repository: _OneMenu(const [
+          Product(id: 'a', name: 'Package A', price: 3100, section: 'Packages', sizes: pax,
+              description: 'Spaghetti â€¢ Buttered Chicken or Fried Chicken â€¢ Lumpiang Shanghai'),
+          Product(id: 'f', name: 'Package F', price: 8800, section: 'Packages',
+              sizes: [ProductSize('10â€“15 pax', 8800), ProductSize('20â€“25 pax', 15300)],
+              description: 'Carbonara â€¢ Pork Hamonado (20â€“25 pax: Pork Hawaiian) â€¢ Chicken Sisig â€¢ '
+                  'Beef Salpicao â€¢ Fish Fillet â€¢ Chopsuey con Lechon â€¢ Oreo or Chocolate Cheesecake 10"'),
+        ]),
+        child: const StoreScreen(store: west),
+      ),
+    );
+    await _shoot('25_store_page_terms');
+    await tester.tap(find.widgetWithText(OutlinedButton, 'View').last);
+    await _settle(tester);
+    await _shoot('26_package_view');
+  });
+
+  testWidgets('log in', (tester) async {
+    await _show(tester, FakeAccountRepository(), const AppShell(initialTab: AppTab.account));
+    await _shoot('01_log_in');
+
+    await tester.enterText(_field('Email'), 'ana@example.com');
+    await tester.enterText(_field('Password'), 'not-it');
+    await tester.tap(find.widgetWithText(FilledButton, 'Log in'));
+    await _settle(tester);
+    await _shoot('02_log_in_error');
+  });
+
+  testWidgets('create account', (tester) async {
+    await _show(tester, FakeAccountRepository(), const SignUpScreen());
+    await _shoot('03_create_account_blank');
+
+    await tester.enterText(_field('Full name'), 'Ana Santos');
+    await tester.enterText(_field('Email'), 'ana.santos@example.com');
+    await tester.enterText(_field('Phone number'), '0917 123 4567');
+    await tester.enterText(_field('Password'), 'adobo-2026');
+    await _settle(tester);
+    await _shoot('04_create_account_filled');
+  });
+
+  testWidgets('welcome', (tester) async {
+    await _show(
+        tester,
+        FakeAccountRepository.signedIn(),
+        const WelcomeScreen(
+          user: AppUser(
+              uid: 'u1abcdef', name: 'Ana Santos', email: 'ana.santos@example.com'),
+        ));
+    await _shoot('23_welcome');
+
+    await _show(
+        tester,
+        FakeAccountRepository.signedIn(),
+        const WelcomeScreen(
+          user: AppUser(
+              uid: 'u1abcdef', name: 'Ana Santos', email: 'ana.santos@example.com'),
+        ),
+        size: const Size(360, 640));
+    await _shoot('24_welcome_small_phone');
+  });
+
+  testWidgets('forgot password', (tester) async {
+    await _show(tester, FakeAccountRepository(),
+        const ForgotPasswordScreen(initialEmail: 'ana@example.com'));
+    await _shoot('05_forgot_password');
+    await tester.tap(find.widgetWithText(FilledButton, 'Send link'));
+    await _settle(tester);
+    await _shoot('06_forgot_password_sent');
+  });
+
+  testWidgets('profile', (tester) async {
+    final repo = FakeAccountRepository.signedIn(verified: false);
+    await _show(tester, repo, const AppShell(initialTab: AppTab.account),
+        size: const Size(390, 1180));
+    await _shoot('07_profile');
+
+    await tester.tap(find.text('Add a phone number'));
+    await _settle(tester);
+    await _shoot('08_profile_edit_phone');
+  });
+
+  testWidgets('profile actions', (tester) async {
+    await _show(tester, FakeAccountRepository.signedIn(), const ChangePasswordScreen());
+    await tester.enterText(_field('Current password'), 'secret-pass');
+    await tester.enterText(_field('New password'), 'Sinigang-2026!');
+    await _settle(tester);
+    await _shoot('09_change_password');
+
+    await _show(tester, FakeAccountRepository.signedIn(),
+        Builder(builder: (context) => const Scaffold(body: DeleteAccountDialog())));
+    await _shoot('10_delete_account');
+  });
+
+  testWidgets('signed in around the app', (tester) async {
+    final repo = FakeAccountRepository.signedIn(verified: false);
+    await _show(tester, repo, const AppShell());
+    await _shoot('11_home_signed_in');
+  });
+
+  testWidgets('stores with nothing to list', (tester) async {
+    await _show(
+        tester,
+        FakeAccountRepository(),
+        StoreScope(
+          repository: _NoStores(),
+          child: const AppShell(initialTab: AppTab.stores),
+        ));
+    await _shoot('13_stores_empty');
+  });
+
+  testWidgets('home as a guest with no stores', (tester) async {
+    await _show(
+        tester,
+        FakeAccountRepository(),
+        StoreScope(repository: _NoStores(), child: const AppShell()));
+    await _shoot('14_home_guest_empty');
+  });
+
+  testWidgets('profile with a confirmed email', (tester) async {
+    await _show(tester, FakeAccountRepository.signedIn(),
+        const AppShell(initialTab: AppTab.account));
+    await _shoot('16_profile_verified');
+  });
+
+  testWidgets('stores', (tester) async {
+    await _show(tester, FakeAccountRepository(), const AppShell(initialTab: AppTab.stores));
+    await _shoot('17_stores');
+  });
+
+  testWidgets('about', (tester) async {
+    await _show(tester, FakeAccountRepository(), const AboutPage());
+    await _shoot('15_about');
+  });
+}

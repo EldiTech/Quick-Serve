@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>QuickServe · Store manager</title>
+  <meta name="theme-color" content="#052965">
+  <link rel="icon" href="img/quickserve_mark.png">
+  <!-- Fetch Firebase while the page is still loading, instead of after app.js asks for it. -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
+  <link rel="preload" href="fonts/Nunito.ttf" as="font" type="font/ttf" crossorigin>
+  <!-- Page-change animation opt-in, inline: the browser checks it before styles.css arrives. -->
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-view="boot">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- Icons: 24px grid, 1.9 stroke, round ends -->
+  <svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-store" viewBox="0 0 24 24"><path d="M3.5 9.5 5 4h14l1.5 5.5v.5a2.8 2.8 0 0 1-5.5.7 2.8 2.8 0 0 1-3 2.3 2.8 2.8 0 0 1-3-2.3A2.8 2.8 0 0 1 3.5 10z"/><path d="M5 13.2V20h14v-6.8"/><path d="M10 20v-4.5h4V20"/></symbol>
+      <symbol id="i-cup" viewBox="0 0 24 24"><path d="M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M17 9.5h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3.5v2M12 3.5v2"/></symbol>
+      <symbol id="i-food" viewBox="0 0 24 24"><path d="M5 3.5v4.5a2.5 2.5 0 0 0 5 0V3.5"/><path d="M7.5 3.5v17"/><path d="M18 20.5v-17c-2.3 1-3.5 3.8-3.5 7.2V13H18"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h3.8L19 8.8a2.7 2.7 0 0 0-3.8-3.8L4.5 15.7z"/><path d="m13.8 6.4 3.8 3.8"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15"/><path d="M10 11v6M14 11v6"/><path d="m6.5 7 .9 11.6A2 2 0 0 0 9.4 20.5h5.2a2 2 0 0 0 2-1.9L17.5 7"/><path d="M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M14.5 6 8.5 12l6 6"/></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5.5"/><path d="M11 6.5 5.5 12l5.5 5.5"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m20.5 15.5-4.6-4.6a1.5 1.5 0 0 0-2.1 0L5.2 19.4"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v4.9"/><path d="M12 16.2h.01"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5V9H15"/></symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14"/><path d="M9.5 16.5 5 12l4.5-4.5"/><path d="M5 12h10"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/><path d="m9 15 2 2 4-4"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5.5 19.5a7 7 0 0 1 13 0"/></symbol>
+      <symbol id="i-offline" viewBox="0 0 24 24"><path d="m3.5 3.5 17 17"/><path d="M8.6 16.3a5 5 0 0 1 6.1-.6"/><path d="M5.2 12.7a10 10 0 0 1 4-2.5"/><path d="M14.6 10.2a10 10 0 0 1 4.2 2.5"/><path d="M2 9.1a15 15 0 0 1 4.3-2.9"/><path d="M10.6 5.1A15 15 0 0 1 22 9.1"/><path d="M12 19.5h.01"/></symbol>
+      <symbol id="i-addon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.2v7.6M8.2 12h7.6"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6.5a2.5 2.5 0 0 0-2.5-2.5H6.5A2.5 2.5 0 0 0 4 6.5V13a2.5 2.5 0 0 0 2.5 2.5h2"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="appbar">
+    <div class="appbar__inner">
+      <a class="brand" href="#/" aria-label="QuickServe Store manager: all stores">
+        <span class="brand__mark"><img src="img/quickserve_mark.png" alt="" width="26" height="22"></span>
+        <span class="brand__name">QuickServe</span>
+        <span class="brand__product">Store manager</span>
+      </a>
+      <div class="account" id="account" hidden>
+        <span class="account__who"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span id="account-email"></span></span>
+        <button class="btn btn--on-dark btn--sm" id="sign-out" type="button"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span class="btn__label">Sign out</span></button>
+      </div>
+    </div>
+  </header>
+
+  <p class="offline" id="offline" role="status" hidden>
+    <svg class="icon" aria-hidden="true"><use href="#i-offline"/></svg>
+    <span>You're offline. Changes can't be saved until the connection is back.</span>
+  </p>
+
+  <main class="main" id="main" tabindex="-1">
+
+    <!-- Starting up -->
+    <section class="view view--center" id="view-boot">
+      <div class="boot" id="boot-wait" role="status">
+        <span class="spinner spinner--lg" aria-hidden="true"></span>
+        <p>Opening the store manager…</p>
+      </div>
+      <div class="state-card" id="boot-problem" hidden>
+        <span class="state-card__icon state-card__icon--danger"><svg class="icon" aria-hidden="true"><use href="#i-offline"/></svg></span>
+        <h1 class="state-card__title">Couldn't open the store manager</h1>
+        <p class="state-card__text" id="boot-problem-text">Check your internet connection, then try again.</p>
+        <div class="state-card__actions">
+          <button class="btn btn--primary" id="boot-reload" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="btn__label">Try again</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Signed out -->
+    <section class="view view--center" id="view-login" hidden>
+      <div class="auth">
+        <img class="auth__logo" src="img/quickserve_logo.png" alt="QuickServe" width="220" height="138">
+        <div class="auth__card">
+          <h1 class="auth__title">Store manager</h1>
+          <p class="auth__lead">For QuickServe store owners. Sign in to manage your stores, menus and add-ons.</p>
+          <form id="login-form" novalidate>
+            <div class="field">
+              <label class="field__label" for="login-username">Email or username</label>
+              <input class="input" id="login-username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+              <p class="field__error" hidden></p>
+            </div>
+            <div class="field">
+              <label class="field__label" for="login-password">Password</label>
+              <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" required>
+              <p class="field__error" hidden></p>
+            </div>
+            <p class="alert alert--error" id="login-error" role="alert" hidden></p>
+            <button class="btn btn--primary btn--lg btn--block" id="login-submit" type="submit"><span class="btn__label">Sign in</span></button>
+          </form>
+        </div>
+        <p class="auth__note">Owner accounts are set up by QuickServe.</p>
+        <a class="auth__back" href="/"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg><span>Back to home</span></a>
+      </div>
+    </section>
+
+    <!-- Couldn't check the account -->
+    <section class="view view--center" id="view-problem" hidden>
+      <div class="state-card">
+        <span class="state-card__icon state-card__icon--danger"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg></span>
+        <h1 class="state-card__title">Couldn't reach Firebase</h1>
+        <p class="state-card__text" id="problem-text"></p>
+        <div class="state-card__actions">
+          <button class="btn btn--primary" id="problem-retry" type="button"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="btn__label">Try again</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- All stores -->
+    <section class="view" id="view-stores" hidden aria-labelledby="stores-title">
+      <header class="page-head">
+        <h1 class="page-title" id="stores-title" tabindex="-1">Stores</h1>
+        <p class="page-lead">Changes you save here show in the QuickServe app straight away.</p>
+        <button class="btn btn--primary page-head__action" id="add-store" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span class="btn__label">Add store</span></button>
+      </header>
+
+      <div class="toolbar" id="stores-toolbar" role="search" hidden>
+        <label class="search">
+          <span class="sr-only">Search stores</span>
+          <svg class="icon search__icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input class="input search__input" id="stores-q" type="search" placeholder="Search stores" autocomplete="off">
+        </label>
+        <label class="select-wrap">
+          <span class="sr-only">Category</span>
+          <select class="input select" id="stores-cat"></select>
+        </label>
+      </div>
+
+      <div class="results" id="stores-results" hidden>
+        <p class="results__text" id="stores-count" aria-live="polite"></p>
+        <button class="link" id="stores-clear" type="button" hidden>Clear filters</button>
+        <nav class="mini-pager" id="stores-pager-top" aria-label="Store pages, top" hidden></nav>
+      </div>
+
+      <div class="alert alert--error alert--block" id="stores-error" role="alert" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+        <p id="stores-error-text"></p>
+        <button class="btn btn--secondary btn--sm" id="stores-retry" type="button">Try again</button>
+      </div>
+      <p class="slow-note" id="stores-slow" role="status" hidden>
+        <span>This is taking longer than usual. Check your internet connection.</span>
+        <button class="link" id="stores-slow-retry" type="button">Try again</button>
+      </p>
+
+      <ul class="store-grid" id="store-grid" aria-labelledby="stores-title"></ul>
+
+      <div class="empty" id="stores-empty" hidden>
+        <span class="empty__icon"><svg class="icon" aria-hidden="true"><use href="#i-store"/></svg></span>
+        <h2 class="empty__title">No stores yet</h2>
+        <p class="empty__text">Add your first store. It shows up in the QuickServe app as soon as you save it.</p>
+        <button class="btn btn--primary" id="stores-empty-add" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span class="btn__label">Add store</span></button>
+      </div>
+      <div class="empty" id="stores-nomatch" hidden>
+        <span class="empty__icon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></span>
+        <h2 class="empty__title">No stores match</h2>
+        <p class="empty__text">Try another word, or show every category.</p>
+        <button class="btn btn--secondary" id="stores-nomatch-clear" type="button">Clear filters</button>
+      </div>
+
+      <nav class="pager" id="stores-pager" aria-label="Store pages" hidden></nav>
+    </section>
+
+    <!-- One store: its products and add-ons -->
+    <section class="view" id="view-store" hidden>
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a class="crumbs__back" href="#/"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg><span>All stores</span></a>
+      </nav>
+
+      <div class="store-layout" id="store-layout">
+        <aside class="store-aside" aria-label="Store details">
+          <div class="summary" id="store-summary">
+            <div class="tile summary__tile" id="store-tile" aria-hidden="true"></div>
+            <div class="summary__head">
+              <h1 class="summary__name" id="store-name" tabindex="-1"></h1>
+              <p class="summary__cats" id="store-cats"></p>
+            </div>
+            <dl class="facts">
+              <div class="facts__item"><dt>Position in the app</dt><dd id="store-order"></dd></div>
+              <div class="facts__item"><dt>Products</dt><dd id="store-products-count"></dd></div>
+              <div class="facts__item"><dt>Add-ons</dt><dd id="store-addons-count"></dd></div>
+            </dl>
+            <div class="note-box summary__note" id="store-note-box" hidden>
+              <span class="note-box__icon"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></span>
+              <div>
+                <p class="note-box__title">Before you order</p>
+                <p class="note-box__text" id="store-note"></p>
+              </div>
+            </div>
+            <div class="summary__actions">
+              <button class="btn btn--secondary summary__edit" id="edit-store" type="button"><svg class="icon" aria-hidden="true"><use href="#i-edit"/></svg><span class="btn__label">Edit store</span></button>
+              <button class="btn btn--secondary summary__edit" id="store-invite" type="button"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="btn__label">Invite owner</span></button>
+            </div>
+          </div>
+        </aside>
+
+        <div class="store-main">
+          <div class="store-bar">
+            <nav class="tabs" aria-label="Store menu">
+              <a class="tabs__tab" id="tab-products" href="#/">Products <span class="tabs__count" id="tab-products-count"></span></a>
+              <a class="tabs__tab" id="tab-addons" href="#/">Add-ons <span class="tabs__count" id="tab-addons-count"></span></a>
+            </nav>
+            <button class="btn btn--primary" id="add-product" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span class="btn__label">Add<span class="hide-sm"> product</span></span></button>
+            <button class="btn btn--primary" id="add-addon" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span class="btn__label">Add<span class="hide-sm"> add-on</span></span></button>
+          </div>
+
+          <!-- Products -->
+          <section class="panel" id="panel-products" aria-labelledby="tab-products">
+            <div class="toolbar toolbar--products" id="products-toolbar" role="search" hidden>
+              <label class="search">
+                <span class="sr-only">Search products</span>
+                <svg class="icon search__icon" aria-hidden="true"><use href="#i-search"/></svg>
+                <input class="input search__input" id="pf-q" type="search" placeholder="Search products" autocomplete="off">
+              </label>
+              <label class="select-wrap"><span class="sr-only">Section</span><select class="input select" id="pf-section"></select></label>
+              <label class="select-wrap"><span class="sr-only">Stock</span><select class="input select" id="pf-stock"></select></label>
+              <label class="select-wrap"><span class="sr-only">Sort by</span><select class="input select" id="pf-sort"></select></label>
+            </div>
+            <div class="results" id="products-results" hidden>
+              <p class="results__text" id="products-count" aria-live="polite"></p>
+              <button class="link" id="products-clear" type="button" hidden>Clear filters</button>
+              <nav class="mini-pager" id="products-pager-top" aria-label="Product pages, top" hidden></nav>
+            </div>
+            <div class="alert alert--error alert--block" id="products-error" role="alert" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+              <p id="products-error-text"></p>
+              <button class="btn btn--secondary btn--sm" id="products-retry" type="button">Try again</button>
+            </div>
+            <p class="slow-note" id="products-slow" role="status" hidden>
+              <span>This is taking longer than usual. Check your internet connection.</span>
+              <button class="link" id="products-slow-retry" type="button">Try again</button>
+            </p>
+            <div class="item-list" id="product-list"></div>
+            <div class="empty" id="products-empty" hidden>
+              <span class="empty__icon"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg></span>
+              <h2 class="empty__title">No products yet</h2>
+              <p class="empty__text" id="products-empty-text">Add the first product to this store's menu.</p>
+              <button class="btn btn--primary" id="products-empty-add" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span class="btn__label">Add product</span></button>
+            </div>
+            <div class="empty" id="products-nomatch" hidden>
+              <span class="empty__icon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></span>
+              <h2 class="empty__title">No products match</h2>
+              <p class="empty__text">Try another word, or clear the filters.</p>
+              <button class="btn btn--secondary" id="products-nomatch-clear" type="button">Clear filters</button>
+            </div>
+            <nav class="pager" id="products-pager" aria-label="Product pages" hidden></nav>
+          </section>
+
+          <!-- Add-ons -->
+          <section class="panel" id="panel-addons" aria-labelledby="tab-addons" hidden>
+            <div class="toolbar toolbar--addons" id="addons-toolbar" role="search" hidden>
+              <label class="search">
+                <span class="sr-only">Search add-ons</span>
+                <svg class="icon search__icon" aria-hidden="true"><use href="#i-search"/></svg>
+                <input class="input search__input" id="af-q" type="search" placeholder="Search add-ons" autocomplete="off">
+              </label>
+              <label class="select-wrap"><span class="sr-only">Group</span><select class="input select" id="af-group"></select></label>
+            </div>
+            <div class="results" id="addons-results" hidden>
+              <p class="results__text" id="addons-count" aria-live="polite"></p>
+              <button class="link" id="addons-clear" type="button" hidden>Clear filters</button>
+            </div>
+            <div class="item-list" id="addon-list"></div>
+            <div class="empty" id="addons-empty" hidden>
+              <span class="empty__icon"><svg class="icon" aria-hidden="true"><use href="#i-addon"/></svg></span>
+              <h2 class="empty__title">No add-ons yet</h2>
+              <p class="empty__text">Add-ons are extras customers can pick with an order, like toppings or an extra shot.</p>
+              <button class="btn btn--primary" id="addons-empty-add" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span class="btn__label">Add add-on</span></button>
+            </div>
+            <div class="empty" id="addons-nomatch" hidden>
+              <span class="empty__icon"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></span>
+              <h2 class="empty__title">No add-ons match</h2>
+              <p class="empty__text">Try another word, or show every group.</p>
+              <button class="btn btn--secondary" id="addons-nomatch-clear" type="button">Clear filters</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="empty empty--page" id="store-missing" hidden>
+        <span class="empty__icon"><svg class="icon" aria-hidden="true"><use href="#i-store"/></svg></span>
+        <h1 class="empty__title">This store isn't here anymore</h1>
+        <p class="empty__text">It may have been deleted, or the link is wrong.</p>
+        <a class="btn btn--primary" href="#/"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg><span class="btn__label">All stores</span></a>
+      </div>
+    </section>
+  </main>
+
+  <!-- Add or edit a store -->
+  <dialog class="modal modal--wide" id="store-dialog" aria-labelledby="store-dialog-title">
+    <form class="modal__form" id="store-form" novalidate>
+      <header class="modal__head">
+        <h2 class="modal__title" id="store-dialog-title">Add a store</h2>
+        <button class="icon-btn" type="button" data-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="modal__body modal__body--split">
+        <div class="modal__fields">
+          <div class="field">
+            <label class="field__label" for="f-name">Store name</label>
+            <input class="input" id="f-name" maxlength="60" autocomplete="off" placeholder="e.g. Drip &amp; Co" required>
+            <p class="field__error" hidden></p>
+          </div>
+
+          <fieldset class="field" id="f-cats">
+            <legend class="field__label">What does it sell?</legend>
+            <div class="choices">
+              <label class="choice"><input type="radio" name="cats" value="Food"><span class="choice__box"><svg class="icon" aria-hidden="true"><use href="#i-food"/></svg><span>Food</span></span></label>
+              <label class="choice"><input type="radio" name="cats" value="Beverages"><span class="choice__box"><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg><span>Beverages</span></span></label>
+              <label class="choice"><input type="radio" name="cats" value="Both"><span class="choice__box"><span class="choice__pair"><svg class="icon" aria-hidden="true"><use href="#i-food"/></svg><svg class="icon" aria-hidden="true"><use href="#i-cup"/></svg></span><span>Both</span></span></label>
+            </div>
+            <p class="field__hint">With Both, the app lists the store twice: once under Food and once under Beverages.</p>
+            <p class="field__error" hidden></p>
+          </fieldset>
+
+          <fieldset class="field" id="cat-map" hidden>
+            <legend class="field__label">Which card shows each part of the menu?</legend>
+            <div class="catmap" id="cat-map-rows"></div>
+            <p class="field__hint" id="cat-map-note"></p>
+          </fieldset>
+
+          <fieldset class="field">
+            <legend class="field__label">Tile colour</legend>
+            <div class="swatches" id="swatches"></div>
+            <p class="field__hint">Shown when there's no picture, and behind products without a photo.</p>
+          </fieldset>
+
+          <div class="field">
+            <span class="field__label" id="f-image-label">Picture <span class="field__optional">Optional</span></span>
+            <div class="picker">
+              <div class="tile picker__preview" id="f-image-preview" aria-hidden="true"></div>
+              <div class="picker__body">
+                <div class="picker__buttons">
+                  <label class="btn btn--secondary btn--sm picker__choose">
+                    <input class="sr-only" id="f-image" type="file" accept="image/*" aria-labelledby="f-image-label f-image-choose">
+                    <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span class="btn__label" id="f-image-choose">Choose picture</span>
+                  </label>
+                  <button class="btn btn--ghost-danger btn--sm" id="image-remove" type="button" hidden>Remove</button>
+                </div>
+                <p class="field__hint" id="image-note"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="f-order">Position in the app</label>
+            <input class="input input--short" id="f-order" type="number" min="1" step="1" inputmode="numeric" aria-describedby="f-order-hint">
+            <p class="field__hint" id="f-order-hint">1 is shown first. Leave it empty to put the store at the end.</p>
+            <p class="field__error" hidden></p>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="f-address">Address <span class="field__optional">Optional</span></label>
+            <input class="input" id="f-address" maxlength="200" autocomplete="off" aria-describedby="f-address-hint" placeholder="e.g. 2nd floor, 938 Aurora Blvd, Cubao, Quezon City">
+            <p class="field__hint" id="f-address-hint">Shown on the store page. Tapping it opens directions.</p>
+            <p class="field__error" hidden></p>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label class="field__label" for="f-phone">Phone <span class="field__optional">Optional</span></label>
+              <input class="input" id="f-phone" type="tel" maxlength="24" inputmode="tel" autocomplete="off" aria-describedby="f-phone-hint" placeholder="0917 123 4567">
+              <p class="field__hint" id="f-phone-hint">Customers can call the store from its page.</p>
+              <p class="field__error" hidden></p>
+            </div>
+            <div class="field">
+              <label class="field__label" for="f-pin">Map pin <span class="field__optional">Optional</span></label>
+              <input class="input" id="f-pin" autocomplete="off" spellcheck="false" aria-describedby="f-pin-hint" placeholder="14.5995, 120.9842">
+              <p class="field__hint" id="f-pin-hint">Paste from Google Maps, e.g. 14.5995, 120.9842</p>
+              <p class="field__error" hidden></p>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field__label-row">
+              <label class="field__label" for="f-note">Terms before ordering <span class="field__optional">Optional</span></label>
+              <span class="field__count" id="f-note-count" aria-live="polite">0 / 200</span>
+            </div>
+            <textarea class="input" id="f-note" maxlength="200" rows="3" aria-describedby="f-note-hint" placeholder="Reserve at least 1–3 days ahead. A 50% downpayment confirms the order. No cancellation, no refund."></textarea>
+            <p class="field__hint" id="f-note-hint">Shown at the top of the store page, under “Before you order”. Leave it empty for none.</p>
+          </div>
+
+          <fieldset class="field" id="f-hours-field">
+            <legend class="field__label">Pickup hours</legend>
+            <p class="field__hint">Philippine time. The app only offers pickup times inside these hours. Without any, the store can't take orders in the app.</p>
+            <div class="hours" id="f-hours"></div>
+            <button class="btn btn--secondary btn--sm" id="f-hours-copy" type="button">Copy Monday to every day</button>
+            <p class="field__error" hidden></p>
+          </fieldset>
+
+          <div class="field-row">
+            <div class="field">
+              <label class="field__label" for="f-prep">Usual prep time (minutes)</label>
+              <input class="input input--short" id="f-prep" type="number" min="1" max="240" step="1" inputmode="numeric" placeholder="15">
+              <p class="field__hint">“As soon as possible” is about this long.</p>
+              <p class="field__error" hidden></p>
+            </div>
+            <div class="field">
+              <label class="field__label" for="f-lead">Order at least this many days ahead</label>
+              <input class="input input--short" id="f-lead" type="number" min="0" max="30" step="1" inputmode="numeric" placeholder="0">
+              <p class="field__hint">0 lets customers order for today.</p>
+              <p class="field__error" hidden></p>
+            </div>
+          </div>
+        </div>
+
+        <aside class="modal__preview" aria-label="Preview">
+          <p class="preview-label">How it looks in the app</p>
+          <div class="app-cards" id="pv-cards"></div>
+          <div class="note-box note-box--compact" id="pv-note-box" hidden>
+            <span class="note-box__icon"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></span>
+            <div>
+              <p class="note-box__title">Before you order</p>
+              <p class="note-box__text" id="pv-note"></p>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <footer class="modal__foot">
+        <button class="btn btn--ghost-danger" id="store-delete" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg><span class="btn__label">Delete store</span></button>
+        <p class="modal__status" id="store-form-error" role="alert" hidden></p>
+        <div class="modal__actions">
+          <button class="btn btn--secondary" type="button" data-close>Cancel</button>
+          <button class="btn btn--primary" id="store-save" type="submit"><span class="btn__label">Add store</span></button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Add or edit a product -->
+  <dialog class="modal modal--wide" id="product-dialog" aria-labelledby="product-dialog-title">
+    <form class="modal__form" id="product-form" novalidate>
+      <header class="modal__head">
+        <div>
+          <h2 class="modal__title" id="product-dialog-title">Add a product</h2>
+          <p class="modal__sub" id="product-dialog-store"></p>
+        </div>
+        <button class="icon-btn" type="button" data-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="modal__body modal__body--split">
+        <div class="modal__fields">
+          <div class="field">
+            <label class="field__label" for="p-name">Name</label>
+            <input class="input" id="p-name" maxlength="60" autocomplete="off" placeholder="e.g. Iced Spanish Latte" required>
+            <p class="field__error" hidden></p>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label class="field__label" for="p-section">Section</label>
+              <input class="input" id="p-section" maxlength="40" autocomplete="off" list="p-sections" placeholder="e.g. Premium" aria-describedby="p-section-hint" required>
+              <datalist id="p-sections"></datalist>
+              <p class="field__hint" id="p-section-hint">The app groups the menu by section.</p>
+              <p class="field__error" hidden></p>
+            </div>
+            <div class="field">
+              <label class="field__label" for="p-sub">Type <span class="field__optional">Optional</span></label>
+              <input class="input" id="p-sub" maxlength="40" autocomplete="off" placeholder="e.g. Premium Coffee" aria-describedby="p-sub-hint">
+              <p class="field__hint" id="p-sub-hint">Shown under the name.</p>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field__label" for="p-description">Description <span class="field__optional">Optional</span></label>
+            <input class="input" id="p-description" maxlength="300" autocomplete="off" placeholder="e.g. Venti size">
+          </div>
+
+          <fieldset class="field" id="p-price-field">
+            <legend class="field__label">Price</legend>
+            <div class="segmented" role="radiogroup" aria-label="How it's priced">
+              <label class="segmented__option"><input type="radio" name="pricing" value="one" checked><span>One price</span></label>
+              <label class="segmented__option"><input type="radio" name="pricing" value="sizes"><span>Sizes</span></label>
+            </div>
+            <div class="field-row field-row--prices">
+              <div class="money-field" id="p-single">
+                <label class="field__sublabel" for="p-price">Price</label>
+                <div class="money"><span class="money__sign" aria-hidden="true">₱</span><input class="input" id="p-price" type="number" min="0" step="1" inputmode="numeric" placeholder="65"></div>
+              </div>
+            </div>
+            <div class="rows" id="p-sizes" hidden></div>
+            <button class="btn btn--secondary btn--sm" id="p-add-size" type="button" hidden>Add size</button>
+            <p class="field__error" hidden></p>
+          </fieldset>
+
+          <fieldset class="field" id="p-groups-field">
+            <legend class="field__label">Choice groups <span class="field__optional">Optional</span></legend>
+            <p class="field__hint">Extra choices in the app, like Sugar or Ice. Prices here are added on top of the price.</p>
+            <div class="groups" id="p-groups"></div>
+            <div class="groups__actions">
+              <button class="btn btn--secondary btn--sm" id="p-add-group" type="button">Add choice group</button>
+              <button class="btn btn--secondary btn--sm" id="p-copy-groups" type="button" hidden>Copy these choice groups to every product in <span id="p-copy-section"></span></button>
+            </div>
+            <p class="field__error" hidden></p>
+          </fieldset>
+
+          <div class="field">
+            <span class="field__label" id="p-image-label">Photo <span class="field__optional">Optional</span></span>
+            <div class="picker">
+              <div class="thumb picker__preview picker__preview--photo" id="p-preview" aria-hidden="true"></div>
+              <div class="picker__body">
+                <div class="picker__buttons">
+                  <label class="btn btn--secondary btn--sm picker__choose">
+                    <input class="sr-only" id="p-image" type="file" accept="image/*" aria-labelledby="p-image-label p-image-choose">
+                    <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span class="btn__label" id="p-image-choose">Choose photo</span>
+                  </label>
+                  <button class="btn btn--ghost-danger btn--sm" id="p-image-remove" type="button" hidden>Remove</button>
+                </div>
+                <p class="field__hint" id="p-image-note"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label class="field__label" for="p-order">Position in the menu</label>
+              <input class="input input--short" id="p-order" type="number" min="0" step="1" inputmode="numeric" aria-describedby="p-order-hint">
+              <p class="field__hint" id="p-order-hint">Lowest is shown first.</p>
+              <p class="field__error" hidden></p>
+            </div>
+            <div class="field">
+              <span class="field__label">Stock</span>
+              <label class="switch switch--field"><input type="checkbox" role="switch" id="p-available" checked><span>Available to order</span></label>
+            </div>
+          </div>
+        </div>
+
+        <aside class="modal__preview" aria-label="Preview">
+          <p class="preview-label">How it looks in the app</p>
+          <div class="app-product" id="pv-product"></div>
+        </aside>
+      </div>
+      <footer class="modal__foot">
+        <p class="modal__status" id="product-form-error" role="alert" hidden></p>
+        <div class="modal__actions">
+          <button class="btn btn--secondary" type="button" data-close>Cancel</button>
+          <button class="btn btn--primary" id="product-save" type="submit"><span class="btn__label">Add product</span></button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Add or edit an add-on -->
+  <dialog class="modal" id="addon-dialog" aria-labelledby="addon-dialog-title">
+    <form class="modal__form" id="addon-form" novalidate>
+      <header class="modal__head">
+        <div>
+          <h2 class="modal__title" id="addon-dialog-title">Add an add-on</h2>
+          <p class="modal__sub" id="addon-dialog-store"></p>
+        </div>
+        <button class="icon-btn" type="button" data-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </header>
+      <div class="modal__body">
+        <div class="field">
+          <label class="field__label" for="a-name">Name</label>
+          <input class="input" id="a-name" maxlength="60" autocomplete="off" placeholder="e.g. Salty cream" required>
+          <p class="field__error" hidden></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="a-group">Group</label>
+          <input class="input" id="a-group" maxlength="40" autocomplete="off" list="a-groups" placeholder="e.g. Toppings" aria-describedby="a-group-hint" required>
+          <datalist id="a-groups"></datalist>
+          <p class="field__hint" id="a-group-hint">The app lists add-ons by group, like Toppings or Milk.</p>
+          <p class="field__error" hidden></p>
+        </div>
+        <div class="field">
+          <label class="field__label" for="a-price">Price</label>
+          <div class="money money--short"><span class="money__sign" aria-hidden="true">₱</span><input class="input" id="a-price" type="number" min="0" step="1" inputmode="numeric" placeholder="15"></div>
+          <p class="field__error" hidden></p>
+        </div>
+      </div>
+      <footer class="modal__foot">
+        <p class="modal__status" id="addon-form-error" role="alert" hidden></p>
+        <div class="modal__actions">
+          <button class="btn btn--secondary" type="button" data-close>Cancel</button>
+          <button class="btn btn--primary" id="addon-save" type="submit"><span class="btn__label">Add add-on</span></button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Are you sure? -->
+  <dialog class="modal modal--sm" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <form class="modal__form" method="dialog">
+      <div class="modal__body confirm">
+        <span class="confirm__icon" id="confirm-icon"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></span>
+        <h2 class="modal__title" id="confirm-title"></h2>
+        <p class="confirm__text" id="confirm-text"></p>
+      </div>
+      <footer class="modal__foot">
+        <div class="modal__actions modal__actions--fill">
+          <button class="btn btn--secondary" value="cancel" id="confirm-cancel" autofocus>Cancel</button>
+          <button class="btn btn--danger" value="ok" id="confirm-ok"><span class="btn__label">Delete</span></button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- A new owner invite -->
+  <dialog class="modal modal--sm" id="invite-dialog" aria-labelledby="invite-title" aria-describedby="invite-text">
+    <form class="modal__form" method="dialog">
+      <div class="modal__body confirm">
+        <span class="confirm__icon confirm__icon--info"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg></span>
+        <h2 class="modal__title" id="invite-title">Invite code</h2>
+        <p class="invite-code" id="invite-code"></p>
+        <p class="invite-until" id="invite-until"></p>
+        <p class="confirm__text" id="invite-text">The owner signs in to the QuickServe app, opens Profile, taps I run a store, and types this code. It works once.</p>
+      </div>
+      <footer class="modal__foot">
+        <div class="modal__actions modal__actions--fill">
+          <button class="btn btn--secondary" id="invite-copy" type="button"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span class="btn__label">Copy</span></button>
+          <button class="btn btn--primary" value="done" id="invite-done">Done</button>
+        </div>
+      </footer>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script>
+    // If the page can't start (no internet, or Firebase didn't load), say so
+    // instead of showing "Opening…" forever. app.js clears the timer.
+    window.__boot = {
+      problem: function (text) {
+        var boot = document.getElementById('view-boot');
+        if (!boot || boot.hidden) return;
+        document.getElementById('boot-wait').hidden = true;
+        document.getElementById('boot-problem').hidden = false;
+        document.getElementById('boot-problem-text').textContent = text;
+      },
+    };
+    window.__boot.timer = setTimeout(function () {
+      window.__boot.problem('This is taking longer than usual. Check your internet connection, then try again.');
+    }, 15000);
+    document.getElementById('boot-reload').addEventListener('click', function () { location.reload(); });
+  </script>
+  <script type="module" src="lib/transitions.js"></script>
+  <script type="module" src="app.js" onerror="window.__boot.problem('The page couldn\'t load Firebase. Check your internet connection, then try again.')"></script>
+</body>
+</html>

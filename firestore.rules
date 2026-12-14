@@ -1,0 +1,407 @@
+rules_version = '2';
+
+// QuickServe Firestore rules. Deploy: npx firebase-tools deploy --only firestore
+// Tests: rules-test/ (orders, receipts, store settings, invite claims), run on
+// the Firestore emulator; see rules-test/README.md (needs Java 21).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // QuickServe staff. Admin documents are added in the Firebase console
+    // (or by website/scripts/seed.mjs); the app and the websites never write them.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // A shop owner: someone with a members/{storeId}_{uid} document.
+    function isMember(storeId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/members/$(storeId + '_' + request.auth.uid));
+    }
+
+    function canEdit(storeId) {
+      return isAdmin() || isMember(storeId);
+    }
+
+    // Optional text field: absent, or a string of at most max characters.
+    function text(d, key, max) {
+      return !(key in d) || (d[key] is string && d[key].size() <= max);
+    }
+
+    // Optional picture reference: absent, null, or {id, w, h, alt}.
+    function imageRef(d, key) {
+      return !(key in d) || d[key] == null
+        || (d[key] is map
+            && d[key].keys().hasOnly(['id', 'w', 'h', 'alt'])
+            && d[key].id is string && d[key].w is number && d[key].h is number);
+    }
+
+    // Addresses the websites use for their own pages (website/src/lib/slug.ts).
+    function validSlug(id) {
+      return id.size() <= 40
+        && id.matches('^[a-z0-9]+(-[a-z0-9]+)*$')
+        && !(id in ['404', '_astro', 'about', 'admin', 'api', 'app', 'brand', 'credits',
+                    'dashboard', 'download', 'help', 'img', 'login', 'partners', 'privacy',
+                    'quickserve', 'robots', 's', 'signup', 'sitemap', 'store-loader',
+                    'terms', 'www']);
+    }
+
+    function validStore(d) {
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && text(d, 'category', 40)
+        && text(d, 'tagline', 120)
+        && text(d, 'about', 1500)
+        && text(d, 'address', 200)
+        && text(d, 'area', 60)
+        && text(d, 'phone', 24)
+        && text(d, 'email', 120)
+        && text(d, 'hoursNote', 120)
+        && text(d, 'pickupNote', 200)
+        && (!('published' in d) || d.published is bool)
+        && (!('theme' in d)
+            || d.theme in ['quickserve', 'kape', 'sili', 'ube', 'pandan', 'mangga', 'dagat', 'uling'])
+        && imageRef(d, 'logo')
+        && imageRef(d, 'cover')
+        && (!('geo' in d) || d.geo == null
+            || (d.geo is map && d.geo.lat is number && d.geo.lng is number))
+        && (!('socials' in d)
+            || (d.socials is map && d.socials.keys().hasOnly(['facebook', 'instagram', 'tiktok'])))
+        && (!('hours' in d) || d.hours == null
+            || (d.hours is map && d.hours.keys().hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])))
+        && (!('menuSections' in d) || (d.menuSections is list && d.menuSections.size() <= 20))
+        && (!('rev' in d) || d.rev is int)
+        && (!('prepMinutes' in d)
+            || (d.prepMinutes is int && d.prepMinutes >= 1 && d.prepMinutes <= 240))
+        && (!('leadDays' in d)
+            || (d.leadDays is int && d.leadDays >= 0 && d.leadDays <= 30))
+        && (!('paused' in d) || d.paused is bool)
+        && (!('gcash' in d) || d.gcash == null
+            || (d.gcash is map
+                && d.gcash.keys().hasOnly(['qr', 'number', 'name'])
+                && d.gcash.qr is map
+                && imageRef(d.gcash, 'qr')
+                && d.gcash.number is string && d.gcash.number.matches('^09[0-9]{9}$')
+                && d.gcash.name is string && d.gcash.name.size() > 0 && d.gcash.name.size() <= 60));
+    }
+
+    // What an owner may change on their shop. `order` and `tile` (how the
+    // app lists shops), `sample` and `createdAt` stay with QuickServe.
+    function ownerFieldsOnly() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'name', 'category', 'published', 'tagline', 'about', 'theme', 'logo', 'cover',
+        'address', 'area', 'geo', 'phone', 'email', 'socials', 'hours', 'hoursNote',
+        'pickupNote', 'menuSections', 'rev', 'prepMinutes', 'leadDays', 'updatedAt',
+        'paused', 'gcash'
+      ]);
+    }
+
+    function validItem(d) {
+      return d.keys().hasOnly(['name', 'description', 'price', 'section', 'image', 'available',
+                               'featured', 'tags', 'order', 'optionGroups', 'createdAt', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && text(d, 'description', 300)
+        && d.price is int && d.price >= 0 && d.price <= 10000000
+        && text(d, 'section', 40)
+        && imageRef(d, 'image')
+        && (!('available' in d) || d.available is bool)
+        && (!('featured' in d) || d.featured is bool)
+        && (!('tags' in d) || (d.tags is list && d.tags.size() <= 4))
+        && (!('order' in d) || d.order is number)
+        && (!('optionGroups' in d) || (d.optionGroups is list && d.optionGroups.size() <= 8));
+    }
+
+    function validPost(d) {
+      return d.keys().hasOnly(['kind', 'title', 'body', 'image', 'startsAt', 'endsAt', 'pinned',
+                               'createdAt', 'updatedAt'])
+        && d.kind in ['promo', 'announcement']
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        && text(d, 'body', 600)
+        && imageRef(d, 'image')
+        && (!('startsAt' in d) || d.startsAt == null || d.startsAt is timestamp)
+        && (!('endsAt' in d) || d.endsAt == null || d.endsAt is timestamp)
+        && (!('pinned' in d) || d.pinned is bool);
+    }
+
+    // Pictures are compressed in the browser and stored here (the project is
+    // on the free plan, which has no Cloud Storage). 600 KiB at most.
+    function validImage(d) {
+      return d.keys().hasOnly(['data', 'type', 'w', 'h', 'alt', 'credit', 'createdAt'])
+        && d.data is bytes && d.data.size() <= 614400
+        && d.type in ['image/webp', 'image/jpeg', 'image/png']
+        && d.w is int && d.h is int && d.w > 0 && d.h > 0 && d.w <= 4096 && d.h <= 4096
+        && text(d, 'alt', 160);
+    }
+
+    // Shops, and everything their websites show, are public: anyone, guests
+    // included, may read them (the app lists the whole collection). Owners
+    // edit their own shop; QuickServe admins add shops and edit any of them.
+    match /stores/{storeId} {
+      allow read: if true;
+      allow create: if isAdmin() && validSlug(storeId) && validStore(request.resource.data);
+      allow update: if canEdit(storeId)
+        && validStore(request.resource.data)
+        && (isAdmin() || ownerFieldsOnly());
+      allow delete: if isAdmin();
+
+      match /menu/{itemId} {
+        allow read: if true;
+        allow create, update: if canEdit(storeId) && validItem(request.resource.data);
+        allow delete: if canEdit(storeId);
+      }
+
+      match /posts/{postId} {
+        allow read: if true;
+        allow create, update: if canEdit(storeId) && validPost(request.resource.data);
+        allow delete: if canEdit(storeId);
+      }
+
+      match /images/{imageId} {
+        allow read: if true;
+        allow create: if canEdit(storeId) && validImage(request.resource.data);
+        allow delete: if canEdit(storeId);
+      }
+    }
+
+    match /admins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Who owns which shop: members/{storeId}_{uid}.
+    function validMember(memberId, m) {
+      return m.keys().hasOnly(['storeId', 'uid', 'role', 'inviteCode', 'createdAt'])
+        && m.storeId is string && m.uid is string && m.role == 'owner'
+        && memberId == m.storeId + '_' + m.uid
+        && exists(/databases/$(database)/documents/stores/$(m.storeId));
+    }
+
+    // A shop owner claims their shop with an invite code from QuickServe: in
+    // one batch they create their membership and mark the invite as used.
+    function claimsInvite(memberId, m) {
+      let invite = /databases/$(database)/documents/invites/$(m.inviteCode);
+      return signedIn()
+        && m.uid == request.auth.uid
+        && m.inviteCode is string
+        && validMember(memberId, m)
+        && get(invite).data.storeId == m.storeId
+        && get(invite).data.usedBy == null
+        && request.time < get(invite).data.expiresAt
+        && getAfter(invite).data.usedBy == request.auth.uid;
+    }
+
+    match /members/{memberId} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if (isAdmin() && validMember(memberId, request.resource.data))
+        || claimsInvite(memberId, request.resource.data);
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // Invite codes are the secret: anyone signed in may open one by its
+    // code, nobody but admins may list them.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['storeId', 'createdBy', 'createdAt', 'expiresAt', 'usedBy', 'usedAt'])
+        && request.resource.data.storeId is string
+        && exists(/databases/$(database)/documents/stores/$(request.resource.data.storeId))
+        && request.resource.data.usedBy == null
+        && request.resource.data.expiresAt is timestamp;
+      allow update: if signedIn()
+        && resource.data.usedBy == null
+        && request.time < resource.data.expiresAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
+        && request.resource.data.usedBy == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/members/$(resource.data.storeId + '_' + request.auth.uid));
+      allow delete: if isAdmin();
+    }
+
+    // Each customer's profile: {name, email, phone, createdAt}. Only its
+    // owner may see or change it, and only with well-formed values.
+    match /users/{userId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function validProfile(data) {
+        return data.keys().hasOnly(['name', 'email', 'phone', 'createdAt'])
+          && (!('name' in data) || (data.name is string
+                && data.name.size() > 0 && data.name.size() <= 60))
+          && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+          && (!('email' in data) || data.email == request.auth.token.email);
+      }
+
+      allow read, delete: if isOwner();
+      allow create: if isOwner()
+        && validProfile(request.resource.data)
+        && (!('createdAt' in request.resource.data)
+              || request.resource.data.createdAt == request.time);
+      allow update: if isOwner()
+        && validProfile(request.resource.data)
+        && (!('createdAt' in resource.data)
+              || request.resource.data.createdAt == resource.data.createdAt);
+    }
+
+    // ---- Orders ----
+    // status: sent → confirmed → preparing → ready → pickedUp; or declined
+    // (by the store, with a reason) or cancelled (by the customer, while sent).
+    // payment: due → checking (receipt sent) → received; or rejected (with the
+    // store's note), then checking again. A part-1 order has no payment field:
+    // it reads as due. Every change sets updatedAt to the request time.
+
+    function payOf(d) {
+      return d.get('payment', {'state': 'due'});
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function stamped() {
+      return request.resource.data.updatedAt == request.time;
+    }
+
+    function shortText(v) {
+      return v is string && v.size() > 0 && v.size() <= 120;
+    }
+
+    function validOrder(d) {
+      return d.keys().hasOnly(['uid', 'storeId', 'storeName', 'customer', 'items', 'total',
+                               'pickup', 'termsAccepted', 'status', 'payment',
+                               'createdAt', 'updatedAt'])
+        && d.uid == request.auth.uid
+        && d.status == 'sent'
+        && d.payment == {'state': 'due'}
+        && d.storeId is string
+        && exists(/databases/$(database)/documents/stores/$(d.storeId))
+        && get(/databases/$(database)/documents/stores/$(d.storeId)).data.get('paused', false) != true
+        && d.storeName is string && d.storeName.size() <= 60
+        && d.customer is map && d.customer.keys().hasOnly(['name', 'phone'])
+        && d.customer.name is string && d.customer.name.size() > 0 && d.customer.name.size() <= 60
+        && d.customer.phone is string && d.customer.phone.size() > 0 && d.customer.phone.size() <= 24
+        && d.items is list && d.items.size() >= 1 && d.items.size() <= 50
+        && d.total is int && d.total >= 0 && d.total <= 1000000
+        && d.pickup is map && d.pickup.keys().hasOnly(['asap', 'at'])
+        && d.pickup.asap is bool && d.pickup.at is timestamp
+        // Not in the past (10 minutes' grace for a phone clock that's a little
+        // off), and no further ahead than any store's booking window.
+        && d.pickup.at > request.time - duration.value(10, 'm')
+        && d.pickup.at < request.time + duration.value(40, 'd')
+        // Item contents can't be checked here (rules can't look inside each
+        // list entry). The store checks the total against the GCash payment.
+        && d.termsAccepted is bool
+        && d.createdAt == request.time
+        && d.updatedAt == request.time;
+    }
+
+    function isCustomer() {
+      return signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    function isStore() {
+      return isMember(resource.data.storeId);
+    }
+
+    // The customer sends their GCash receipt (uploaded first to files/receipt).
+    function sendsProof(orderId) {
+      let after = request.resource.data.payment;
+      return isCustomer()
+        && resource.data.status == 'sent'
+        && payOf(resource.data).state in ['due', 'rejected']
+        && changedKeys().hasOnly(['payment', 'updatedAt'])
+        && after.keys().hasOnly(['state', 'ref'])
+        && after.state == 'checking'
+        && (!('ref' in after) || (after.ref is string && after.ref.matches('^[0-9]{1,13}$')))
+        && exists(/databases/$(database)/documents/orders/$(orderId)/files/receipt)
+        && stamped();
+    }
+
+    function cancels() {
+      return isCustomer()
+        && resource.data.status == 'sent'
+        && changedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status == 'cancelled'
+        && stamped();
+    }
+
+    function confirmsPayment() {
+      let before = payOf(resource.data);
+      let after = request.resource.data.payment;
+      return isStore()
+        && resource.data.status == 'sent'
+        && before.state == 'checking'
+        && changedKeys().hasOnly(['status', 'payment', 'updatedAt'])
+        && request.resource.data.status == 'confirmed'
+        && after.diff(before).affectedKeys().hasOnly(['state'])
+        && after.state == 'received'
+        && stamped();
+    }
+
+    function rejectsPayment() {
+      let before = payOf(resource.data);
+      let after = request.resource.data.payment;
+      return isStore()
+        && resource.data.status == 'sent'
+        && before.state == 'checking'
+        && changedKeys().hasOnly(['payment', 'updatedAt'])
+        && after.diff(before).affectedKeys().hasOnly(['state', 'note'])
+        && after.state == 'rejected'
+        && shortText(after.note)
+        && stamped();
+    }
+
+    function storeMoves(from, to) {
+      return isStore()
+        && resource.data.status == from
+        && changedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status == to
+        && stamped();
+    }
+
+    function declines() {
+      return isStore()
+        && resource.data.status in ['sent', 'confirmed', 'preparing', 'ready']
+        && changedKeys().hasOnly(['status', 'reason', 'updatedAt'])
+        && request.resource.data.status == 'declined'
+        && shortText(request.resource.data.reason)
+        && stamped();
+    }
+
+    match /orders/{orderId} {
+      // resource == null: part 1's send first checks whether this id was already sent.
+      allow get: if signedIn()
+        && (resource == null
+            || resource.data.uid == request.auth.uid
+            || isMember(resource.data.storeId));
+      // Queries must be limited to the customer's own uid (uid ==), or to one
+      // store (storeId ==) that the person owns.
+      allow list: if signedIn()
+        && (resource.data.uid == request.auth.uid || isMember(resource.data.storeId));
+      allow create: if signedIn() && validOrder(request.resource.data);
+      allow update: if sendsProof(orderId) || cancels() || confirmsPayment() || rejectsPayment()
+        || storeMoves('confirmed', 'preparing') || storeMoves('preparing', 'ready')
+        || storeMoves('ready', 'pickedUp') || declines();
+
+      // The customer's GCash receipt. Only files/receipt.
+      match /files/{file} {
+        function order() {
+          return get(/databases/$(database)/documents/orders/$(orderId)).data;
+        }
+        allow get: if signedIn() && file == 'receipt'
+          && (order().uid == request.auth.uid || isMember(order().storeId));
+        allow create, update: if signedIn() && file == 'receipt'
+          && order().uid == request.auth.uid
+          && order().status == 'sent'
+          && payOf(order()).state in ['due', 'rejected']
+          && validImage(request.resource.data);
+      }
+    }
+
+    // Everything else is closed until a rule above opens it.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

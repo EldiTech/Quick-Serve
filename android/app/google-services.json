@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "189482894002",
+    "project_id": "quick-serve-7ec9c",
+    "storage_bucket": "quick-serve-7ec9c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:189482894002:android:b47c930237ee209f803fab",
+        "android_client_info": {
+          "package_name": "com.quickserve.quickserve"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBLrXFbECMZAfIbRU6TPkDsoLxawDy1HPE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:189482894002:android:24c0d3521c46dd3a803fab",
+        "android_client_info": {
+          "package_name": "quickserve.com"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBLrXFbECMZAfIbRU6TPkDsoLxawDy1HPE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

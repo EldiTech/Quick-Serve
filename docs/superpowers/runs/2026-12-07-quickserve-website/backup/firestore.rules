@@ -1,0 +1,46 @@
+rules_version = '2';
+
+// QuickServe Firestore rules. Deploy: npx firebase-tools deploy --only firestore
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Stores are public: anyone, guests included, may list and read them.
+    // Nobody writes from the app yet; add and edit stores in the Firebase
+    // console until there are staff accounts with an admin role.
+    match /stores/{storeId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Each customer's profile: {name, email, phone, createdAt}. Only its
+    // owner may see or change it, and only with well-formed values.
+    match /users/{userId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function validProfile(data) {
+        return data.keys().hasOnly(['name', 'email', 'phone', 'createdAt'])
+          && (!('name' in data) || (data.name is string
+                && data.name.size() > 0 && data.name.size() <= 60))
+          && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+          && (!('email' in data) || data.email == request.auth.token.email);
+      }
+
+      allow read, delete: if isOwner();
+      allow create: if isOwner()
+        && validProfile(request.resource.data)
+        && (!('createdAt' in request.resource.data)
+              || request.resource.data.createdAt == request.time);
+      allow update: if isOwner()
+        && validProfile(request.resource.data)
+        && (!('createdAt' in resource.data)
+              || request.resource.data.createdAt == resource.data.createdAt);
+    }
+
+    // Everything else is closed until a rule above opens it.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

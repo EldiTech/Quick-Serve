@@ -1,0 +1,449 @@
+// The Firestore rules for orders, receipts, store settings and invite
+// claims, run against the emulator. See README.md for how to run them.
+import { readFileSync } from 'node:fs';
+import { after, before, beforeEach, test } from 'node:test';
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  Bytes,
+  Timestamp,
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+
+const DAY = 24 * 60 * 60 * 1000;
+const CURRENT = ['sent', 'confirmed', 'preparing', 'ready'];
+
+let env;
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-quickserve',
+    firestore: {
+      rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8'),
+      host: '127.0.0.1',
+      port: 8080,
+    },
+  });
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'stores/drip-and-co'), { name: 'Drip & Co' });
+    await setDoc(doc(db, 'stores/west-side'), { name: 'West Side' });
+    await setDoc(doc(db, 'stores/paused-shop'), { name: 'Paused', paused: true });
+    await setDoc(doc(db, 'stores/drip-and-co/menu/latte'), {
+      name: 'Iced Latte',
+      price: 98,
+      available: true,
+    });
+    await setDoc(doc(db, 'members/drip-and-co_owner'), {
+      storeId: 'drip-and-co',
+      uid: 'owner',
+      role: 'owner',
+    });
+    await setDoc(doc(db, 'members/west-side_other'), {
+      storeId: 'west-side',
+      uid: 'other',
+      role: 'owner',
+    });
+  });
+});
+
+after(async () => {
+  await env?.cleanup();
+});
+
+/** Firestore as [uid] (alice and bob are customers; owner runs Drip & Co). */
+const as = (uid) => env.authenticatedContext(uid).firestore();
+
+/** Keys set to undefined are left out. */
+const without = (data) =>
+  Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined));
+
+/** A valid new order from alice, as the app sends it. */
+function newOrder(overrides = {}) {
+  return without({
+    uid: 'alice',
+    storeId: 'drip-and-co',
+    storeName: 'Drip & Co',
+    customer: { name: 'Ana', phone: '09171234567' },
+    items: [{ name: 'Iced Latte', qty: 1 }],
+    total: 98,
+    pickup: { asap: true, at: Timestamp.fromMillis(Date.now() + 15 * 60000) },
+    termsAccepted: false,
+    status: 'sent',
+    payment: { state: 'due' },
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  });
+}
+
+/** Writes an order with the rules off. */
+async function seedOrder(id, overrides = {}) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(
+      doc(ctx.firestore(), 'orders', id),
+      newOrder({ createdAt: Timestamp.now(), updatedAt: Timestamp.now(), ...overrides }),
+    );
+  });
+}
+
+function receipt(size = 1000) {
+  return {
+    data: Bytes.fromUint8Array(new Uint8Array(size)),
+    type: 'image/jpeg',
+    w: 10,
+    h: 10,
+    createdAt: serverTimestamp(),
+  };
+}
+
+/** Puts a receipt on an order with the rules off. */
+async function seedReceipt(orderId) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'orders', orderId, 'files', 'receipt'), receipt());
+  });
+}
+
+/** An update to orders/[id] as [uid], stamped with the request time. */
+const change = (uid, id, fields) =>
+  updateDoc(doc(as(uid), 'orders', id), { ...fields, updatedAt: serverTimestamp() });
+
+test('customer creates a valid order', async () => {
+  await assertSucceeds(setDoc(doc(as('alice'), 'orders/new1'), newOrder()));
+});
+
+test('create refused: payment not due', async () => {
+  await assertFails(
+    setDoc(doc(as('alice'), 'orders/new1'), newOrder({ payment: { state: 'received' } })),
+  );
+  // The shape part 1's app sends, with no payment at all.
+  await assertFails(
+    setDoc(
+      doc(as('alice'), 'orders/new2'),
+      newOrder({ payment: undefined, updatedAt: undefined }),
+    ),
+  );
+});
+
+test('create refused: store paused', async () => {
+  await assertFails(
+    setDoc(
+      doc(as('alice'), 'orders/new1'),
+      newOrder({ storeId: 'paused-shop', storeName: 'Paused' }),
+    ),
+  );
+});
+
+test('create refused: no updatedAt', async () => {
+  await assertFails(
+    setDoc(doc(as('alice'), 'orders/new1'), newOrder({ updatedAt: undefined })),
+  );
+});
+
+test('customer and store owner read the order; others cannot', async () => {
+  await seedOrder('o1');
+  await assertSucceeds(getDoc(doc(as('alice'), 'orders/o1')));
+  await assertSucceeds(getDoc(doc(as('owner'), 'orders/o1')));
+  await assertFails(getDoc(doc(as('bob'), 'orders/o1')));
+  await assertFails(getDoc(doc(as('other'), 'orders/o1')));
+});
+
+test("customer lists own orders; owner lists the store's orders; others cannot", async () => {
+  await seedOrder('o1');
+  const orders = (uid) => collection(as(uid), 'orders');
+  // The customer's queries (current orders, and the newest 50).
+  await assertSucceeds(getDocs(query(orders('alice'), where('uid', '==', 'alice'))));
+  await assertSucceeds(
+    getDocs(
+      query(orders('alice'), where('uid', '==', 'alice'), where('status', 'in', CURRENT)),
+    ),
+  );
+  await assertSucceeds(
+    getDocs(
+      query(
+        orders('alice'),
+        where('uid', '==', 'alice'),
+        orderBy('createdAt', 'desc'),
+        limit(50),
+      ),
+    ),
+  );
+  // The store's queries (current orders, and everything changed today).
+  await assertSucceeds(
+    getDocs(query(orders('owner'), where('storeId', '==', 'drip-and-co'))),
+  );
+  await assertSucceeds(
+    getDocs(
+      query(
+        orders('owner'),
+        where('storeId', '==', 'drip-and-co'),
+        where('status', 'in', CURRENT),
+      ),
+    ),
+  );
+  await assertSucceeds(
+    getDocs(
+      query(
+        orders('owner'),
+        where('storeId', '==', 'drip-and-co'),
+        where('updatedAt', '>=', Timestamp.fromMillis(Date.now() - DAY)),
+      ),
+    ),
+  );
+  await assertFails(getDocs(query(orders('alice'), where('storeId', '==', 'drip-and-co'))));
+  await assertFails(getDocs(query(orders('other'), where('storeId', '==', 'drip-and-co'))));
+  await assertFails(getDocs(query(orders('bob'), where('uid', '==', 'alice'))));
+  await assertFails(getDocs(orders('owner')));
+});
+
+test('receipt: customer uploads while due; not while checking; not over 614400 bytes; not another file name; not another customer', async () => {
+  await seedOrder('o1');
+  await seedOrder('checking', { payment: { state: 'checking' } });
+  await seedOrder('rejected', { payment: { state: 'rejected', note: 'Amount was ₱100' } });
+  const file = (uid, orderId, name = 'receipt') =>
+    doc(as(uid), 'orders', orderId, 'files', name);
+
+  await assertFails(setDoc(file('alice', 'o1'), receipt(614401)));
+  await assertFails(setDoc(file('alice', 'o1', 'other'), receipt()));
+  await assertFails(setDoc(file('bob', 'o1'), receipt()));
+  await assertFails(setDoc(file('owner', 'o1'), receipt()));
+  await assertSucceeds(setDoc(file('alice', 'o1'), receipt(614400)));
+  await assertFails(setDoc(file('alice', 'checking'), receipt()));
+  await assertSucceeds(setDoc(file('alice', 'rejected'), receipt()));
+});
+
+test('receipt: store owner reads it; another customer cannot', async () => {
+  await seedOrder('o1', { payment: { state: 'checking' } });
+  await seedReceipt('o1');
+  const file = (uid) => doc(as(uid), 'orders/o1/files/receipt');
+  await assertSucceeds(getDoc(file('owner')));
+  await assertSucceeds(getDoc(file('alice')));
+  await assertFails(getDoc(file('bob')));
+  await assertFails(getDoc(file('other')));
+});
+
+test('send proof: after the receipt; not without it; ref must be 1-13 digits', async () => {
+  await seedOrder('o1');
+  await assertFails(change('alice', 'o1', { payment: { state: 'checking' } }));
+  await seedReceipt('o1');
+  await assertFails(change('alice', 'o1', { payment: { state: 'checking', ref: 'abc' } }));
+  await assertFails(
+    change('alice', 'o1', { payment: { state: 'checking', ref: '12345678901234' } }),
+  );
+  await assertFails(change('alice', 'o1', { payment: { state: 'checking', note: 'hi' } }));
+  await assertFails(change('bob', 'o1', { payment: { state: 'checking' } }));
+  await assertSucceeds(
+    change('alice', 'o1', { payment: { state: 'checking', ref: '1234567890123' } }),
+  );
+
+  await seedOrder('o2');
+  await seedReceipt('o2');
+  await assertSucceeds(change('alice', 'o2', { payment: { state: 'checking' } }));
+});
+
+test('customer cannot mark paid, change the total or move the status', async () => {
+  await seedOrder('o1', { payment: { state: 'checking' } });
+  await seedReceipt('o1');
+  await assertFails(change('alice', 'o1', { payment: { state: 'received' } }));
+  await assertFails(
+    change('alice', 'o1', { status: 'confirmed', payment: { state: 'received' } }),
+  );
+  await assertFails(change('alice', 'o1', { total: 1 }));
+  await assertFails(change('alice', 'o1', { status: 'confirmed' }));
+  await assertFails(change('alice', 'o1', { status: 'pickedUp' }));
+});
+
+test('customer cancels while sent; not after confirmed', async () => {
+  await seedOrder('o1');
+  await assertFails(change('bob', 'o1', { status: 'cancelled' }));
+  await assertSucceeds(change('alice', 'o1', { status: 'cancelled' }));
+
+  await seedOrder('o2', { status: 'confirmed', payment: { state: 'received' } });
+  await assertFails(change('alice', 'o2', { status: 'cancelled' }));
+});
+
+test('owner confirms payment only while checking; other owners and the customer cannot', async () => {
+  const confirm = { status: 'confirmed', payment: { state: 'received', ref: '123' } };
+  await seedOrder('o1', { payment: { state: 'checking', ref: '123' } });
+  await assertFails(change('other', 'o1', confirm));
+  await assertFails(change('alice', 'o1', confirm));
+  // The reference stays as the customer gave it.
+  await assertFails(
+    change('owner', 'o1', { status: 'confirmed', payment: { state: 'received', ref: '999' } }),
+  );
+  await assertSucceeds(change('owner', 'o1', confirm));
+
+  await seedOrder('o2');
+  await assertFails(
+    change('owner', 'o2', { status: 'confirmed', payment: { state: 'received' } }),
+  );
+});
+
+test('owner rejects payment with a 1-120 character note', async () => {
+  await seedOrder('o1', { payment: { state: 'checking' } });
+  await assertFails(change('owner', 'o1', { payment: { state: 'rejected', note: '' } }));
+  await assertFails(
+    change('owner', 'o1', { payment: { state: 'rejected', note: 'x'.repeat(121) } }),
+  );
+  await assertFails(change('owner', 'o1', { payment: { state: 'rejected' } }));
+  await assertFails(
+    change('alice', 'o1', { payment: { state: 'rejected', note: 'Amount was ₱100' } }),
+  );
+  await assertSucceeds(
+    change('owner', 'o1', { payment: { state: 'rejected', note: 'x'.repeat(120) } }),
+  );
+});
+
+test('owner moves confirmed → preparing → ready → pickedUp; no skipping', async () => {
+  await seedOrder('o1', { status: 'confirmed', payment: { state: 'received' } });
+  await assertFails(change('alice', 'o1', { status: 'preparing' }));
+  await assertSucceeds(change('owner', 'o1', { status: 'preparing' }));
+  await assertSucceeds(change('owner', 'o1', { status: 'ready' }));
+  await assertSucceeds(change('owner', 'o1', { status: 'pickedUp' }));
+
+  await seedOrder('o2', { payment: { state: 'checking' } });
+  await assertFails(change('owner', 'o2', { status: 'ready' }));
+  await assertFails(change('owner', 'o2', { status: 'preparing' }));
+
+  await seedOrder('o3', { status: 'preparing', payment: { state: 'received' } });
+  await assertFails(change('owner', 'o3', { status: 'pickedUp' }));
+});
+
+test('owner declines from sent, confirmed, preparing or ready with a reason; not after pickup; not without a reason', async () => {
+  for (const status of ['sent', 'confirmed', 'preparing', 'ready']) {
+    await seedOrder(status, { status });
+    await assertSucceeds(change('owner', status, { status: 'declined', reason: 'Too busy' }));
+  }
+  await seedOrder('done', { status: 'pickedUp', payment: { state: 'received' } });
+  await assertFails(change('owner', 'done', { status: 'declined', reason: 'Too busy' }));
+
+  await seedOrder('o9');
+  await assertFails(change('owner', 'o9', { status: 'declined' }));
+  await assertFails(change('owner', 'o9', { status: 'declined', reason: '' }));
+  await assertFails(change('owner', 'o9', { status: 'declined', reason: 'x'.repeat(121) }));
+  await assertFails(change('alice', 'o9', { status: 'declined', reason: 'Too busy' }));
+  await assertFails(change('other', 'o9', { status: 'declined', reason: 'Too busy' }));
+});
+
+test("after a cancel, the owner's confirm is refused", async () => {
+  await seedOrder('o1', { payment: { state: 'checking' } });
+  await seedReceipt('o1');
+  await assertSucceeds(change('alice', 'o1', { status: 'cancelled' }));
+  await assertFails(
+    change('owner', 'o1', { status: 'confirmed', payment: { state: 'received' } }),
+  );
+});
+
+test('updatedAt must be the request time', async () => {
+  await seedOrder('o1');
+  await assertFails(
+    updateDoc(doc(as('alice'), 'orders/o1'), {
+      status: 'cancelled',
+      updatedAt: Timestamp.fromMillis(0),
+    }),
+  );
+  await assertFails(updateDoc(doc(as('alice'), 'orders/o1'), { status: 'cancelled' }));
+});
+
+test('owner cannot change the total along with the status', async () => {
+  await seedOrder('o1', { status: 'confirmed', payment: { state: 'received' } });
+  await assertFails(change('owner', 'o1', { status: 'preparing', total: 1 }));
+  await assertFails(change('owner', 'o1', { status: 'preparing', storeId: 'west-side' }));
+  await assertSucceeds(change('owner', 'o1', { status: 'preparing' }));
+});
+
+test('owner pauses the store and sets GCash; a customer cannot; bad GCash refused', async () => {
+  const store = (uid) => doc(as(uid), 'stores/drip-and-co');
+  const gcash = {
+    qr: { id: 'qr1', w: 600, h: 600, alt: 'GCash QR for Drip & Co' },
+    number: '09171234567',
+    name: 'Juan D.',
+  };
+  await assertFails(updateDoc(store('alice'), { paused: true, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(store('other'), { paused: true, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(store('owner'), { paused: 'yes', updatedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(store('owner'), { paused: true, updatedAt: serverTimestamp() }));
+
+  await assertFails(updateDoc(store('alice'), { gcash, updatedAt: serverTimestamp() }));
+  await assertFails(
+    updateDoc(store('owner'), { gcash: { ...gcash, number: '0917' }, updatedAt: serverTimestamp() }),
+  );
+  await assertFails(
+    updateDoc(store('owner'), { gcash: { ...gcash, extra: 1 }, updatedAt: serverTimestamp() }),
+  );
+  await assertFails(
+    updateDoc(store('owner'), { gcash: { ...gcash, name: '' }, updatedAt: serverTimestamp() }),
+  );
+  await assertSucceeds(updateDoc(store('owner'), { gcash, updatedAt: serverTimestamp() }));
+});
+
+test('owner switches a menu item off', async () => {
+  const item = (uid) => doc(as(uid), 'stores/drip-and-co/menu/latte');
+  await assertFails(updateDoc(item('alice'), { available: false, updatedAt: serverTimestamp() }));
+  await assertSucceeds(
+    updateDoc(item('owner'), { available: false, updatedAt: serverTimestamp() }),
+  );
+});
+
+test('invite claim: a valid code works; expired or used refused', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    const invite = (expiresAt, usedBy = null) => ({
+      storeId: 'drip-and-co',
+      createdBy: 'admin1',
+      createdAt: Timestamp.now(),
+      expiresAt,
+      usedBy,
+    });
+    await setDoc(doc(db, 'invites/ABCD2345'), invite(Timestamp.fromMillis(Date.now() + 7 * DAY)));
+    await setDoc(doc(db, 'invites/EXPD2345'), invite(Timestamp.fromMillis(Date.now() - DAY)));
+    await setDoc(
+      doc(db, 'invites/USED2345'),
+      invite(Timestamp.fromMillis(Date.now() + 7 * DAY), 'bob'),
+    );
+  });
+  const claim = (uid, code) => {
+    const db = as(uid);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'members', `drip-and-co_${uid}`), {
+      storeId: 'drip-and-co',
+      uid,
+      role: 'owner',
+      inviteCode: code,
+      createdAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'invites', code), { usedBy: uid, usedAt: serverTimestamp() });
+    return batch.commit();
+  };
+  await assertSucceeds(getDoc(doc(as('alice'), 'invites/ABCD2345')));
+  await assertFails(claim('alice', 'EXPD2345'));
+  await assertFails(claim('alice', 'USED2345'));
+  await assertSucceeds(claim('alice', 'ABCD2345'));
+  await assertFails(claim('bob', 'ABCD2345'));
+});
+
+test('part-1 order (no payment field): customer can send proof', async () => {
+  await seedOrder('old1', { payment: undefined, updatedAt: undefined });
+  await assertSucceeds(
+    setDoc(doc(as('alice'), 'orders/old1/files/receipt'), receipt()),
+  );
+  await assertSucceeds(change('alice', 'old1', { payment: { state: 'checking' } }));
+});

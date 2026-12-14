@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="QuickServe - multi-store ordering app">
+  <meta name="theme-color" content="#F4F8FF">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="QuickServe">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png"/>
+
+  <title>QuickServe</title>
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* Shown while the Flutter engine downloads and starts; removed on its first frame. */
+    html, body { margin: 0; height: 100%; background: #F4F8FF; }
+    #qs-loader {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+      background: linear-gradient(#FFFFFF, #F4F8FF 55%, #E6EEFC);
+      transition: opacity .4s ease;
+    }
+    #qs-loader.done { opacity: 0; pointer-events: none; }
+    #qs-loader img { width: min(72vw, 360px); height: auto; animation: qs-float 2.4s ease-in-out infinite; }
+    #qs-loader .bar {
+      position: relative; overflow: hidden; box-sizing: border-box;
+      width: min(56vw, 240px); height: 18px; border-radius: 9px;
+      background: #FFFFFF; border: 2.5px solid #C6D6F2;
+    }
+    #qs-loader .bar::after {
+      content: ""; position: absolute; top: 2.5px; bottom: 2.5px; left: 0; width: 38%;
+      border-radius: 9px; background: linear-gradient(90deg, #8DB3EE, #1D4FA3 45%, #052965);
+      animation: qs-sweep 1.5s cubic-bezier(.65, 0, .35, 1) infinite;
+    }
+    @keyframes qs-float { 50% { transform: translateY(-6px); } }
+    @keyframes qs-sweep { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+    @media (prefers-reduced-motion: reduce) {
+      #qs-loader img, #qs-loader .bar::after { animation: none; }
+      #qs-loader .bar::after { left: 31%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="qs-loader" role="progressbar" aria-label="Loading QuickServe">
+    <img src="icons/launch_logo.png" alt="QuickServe">
+    <div class="bar"></div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('qs-loader');
+      if (!el) return;
+      el.classList.add('done');
+      setTimeout(function () { el.remove(); }, 450);
+    });
+  </script>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

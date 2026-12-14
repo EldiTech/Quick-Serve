@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>QuickServe · Order ahead from local food and drink stores</title>
+  <meta name="description" content="Pre-order food and drinks from local stores, pay before you arrive, and pick up the moment it's ready.">
+  <meta name="theme-color" content="#052965">
+  <link rel="icon" href="img/quickserve_mark.png">
+  <script>
+    // Old store manager links (/#/store/…) now live at /manage.
+    if (location.hash.indexOf('#/') === 0) location.replace('/manage' + location.hash);
+    // Scripts run: parts of the page may wait to animate in (see landing.css).
+    document.documentElement.classList.add('js');
+  </script>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
+  <link rel="preload" href="fonts/Nunito.ttf" as="font" type="font/ttf" crossorigin>
+  <!-- Page-change animation opt-in, inline: the browser checks it before styles.css arrives. -->
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="landing.css">
+</head>
+<body class="site">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- Icons: 24px grid, 1.9 stroke, round ends (same set as the store manager) -->
+  <svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-store" viewBox="0 0 24 24"><path d="M3.5 9.5 5 4h14l1.5 5.5v.5a2.8 2.8 0 0 1-5.5.7 2.8 2.8 0 0 1-3 2.3 2.8 2.8 0 0 1-3-2.3A2.8 2.8 0 0 1 3.5 10z"/><path d="M5 13.2V20h14v-6.8"/><path d="M10 20v-4.5h4V20"/></symbol>
+      <symbol id="i-cup" viewBox="0 0 24 24"><path d="M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z"/><path d="M17 9.5h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3.5v2M12 3.5v2"/></symbol>
+      <symbol id="i-food" viewBox="0 0 24 24"><path d="M5 3.5v4.5a2.5 2.5 0 0 0 5 0V3.5"/><path d="M7.5 3.5v17"/><path d="M18 20.5v-17c-2.3 1-3.5 3.8-3.5 7.2V13H18"/></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h13.5"/><path d="M13 6.5 18.5 12 13 17.5"/></symbol>
+      <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v13.5"/><path d="M6.5 13 12 18.5 17.5 13"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.5"/><path d="M5.5 19.5a7 7 0 0 1 13 0"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.2"/><path d="M12 7.8h.01"/></symbol>
+      <symbol id="i-login" viewBox="0 0 24 24"><path d="M14 4.5h3.5a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14"/><path d="M9.5 16.5 14 12 9.5 7.5"/><path d="M14 12H4.5"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.4 12 4l8 6.4V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5H9v5.5H5.5A1.5 1.5 0 0 1 4 19z"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5V9H15"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="brand" href="/" aria-label="QuickServe home">
+        <span class="brand__mark"><img src="img/quickserve_mark.png" alt="" width="26" height="22"></span>
+        <span class="brand__name">QuickServe</span>
+      </a>
+      <nav class="topnav" aria-label="Sections">
+        <a class="topnav__link" href="#how">How it works</a>
+        <a class="topnav__link" href="#stores">Stores</a>
+        <a class="topnav__link" href="#owners">For store owners</a>
+      </nav>
+      <div class="topbar__actions">
+        <a class="btn btn--on-dark btn--sm topbar__signup" href="/signup">Create account</a>
+        <a class="btn btn--light btn--sm" href="/manage">Owner sign in</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+
+    <!-- First screen: what QuickServe is, and the app itself -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero__inner">
+        <div class="hero__copy">
+          <h1 class="hero__title" id="hero-title">
+            <span class="hero__line" data-enter="1">Order ahead.</span>
+            <span class="hero__line" data-enter="2">Skip the line.</span>
+          </h1>
+          <p class="hero__lead" data-enter="3">QuickServe lets you pre-order food and drinks from local stores, pay before you arrive, and pick up the moment it's ready.</p>
+          <div class="hero__actions" data-enter="4">
+            <a class="btn btn--accent btn--lg" href="/signup"><span class="btn__label">Create your account</span><svg class="icon btn__arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+            <a class="btn btn--on-dark btn--lg" href="#stores"><span class="btn__label">See the stores</span><svg class="icon btn__arrow btn__arrow--down" aria-hidden="true"><use href="#i-arrow-down"/></svg></a>
+          </div>
+        </div>
+
+        <div class="hero__visual" data-enter="5">
+          <div class="phone" role="img" aria-label="The QuickServe app's Home screen, listing the stores">
+            <div class="phone__screen" aria-hidden="true">
+              <div class="app-status">
+                <span>9:41</span>
+                <svg class="app-status__icons" viewBox="0 0 54 12"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/><path d="M24 4.2a8 8 0 0 1 10 0M25.8 6.6a5 5 0 0 1 6.4 0M27.6 9a2 2 0 0 1 2.8 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><rect x="38.5" y="1" width="13" height="10" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="40.3" y="2.8" width="8.6" height="6.4" rx="1.3"/><rect x="52.4" y="4.2" width="1.6" height="3.6" rx=".8"/></svg>
+              </div>
+              <div class="app-home">
+                <div class="app-home__head">
+                  <div class="app-home__top">
+                    <img class="app-home__logo" src="img/quickserve_logo.png" alt="" width="118" height="74">
+                    <span class="app-pill"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>Guest</span>
+                  </div>
+                  <p class="app-home__hello">Hello, guest!<svg class="app-home__spark" viewBox="0 0 24 20"><path d="M6 9 10 2M10 12l9-5M11 17h9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></p>
+                  <svg class="app-home__swoosh" viewBox="0 0 200 14" preserveAspectRatio="none"><defs><linearGradient id="swoosh" x1="0" x2="1"><stop offset="0" stop-color="#1d4fa3"/><stop offset="1" stop-color="#8db3ee" stop-opacity=".35"/></linearGradient></defs><path d="M2 9C40 4 110 1 198 2 120 5 52 9 6 13Z" fill="url(#swoosh)"/></svg>
+                  <p class="app-home__ask">What are you ordering today?</p>
+                </div>
+                <div class="app-home__section">
+                  <p class="app-home__h"><span>Popular stores</span><span class="app-home__all">See all<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></span></p>
+                  <div class="app-home__row" id="phone-stores">
+                    <div class="app-card app-card--wait"><div class="tile"></div><span class="app-bone"></span><span class="app-bone app-bone--short"></span></div>
+                    <div class="app-card app-card--wait"><div class="tile" style="--tile-from:#EFA45A;--tile-to:#C9772C"></div><span class="app-bone"></span><span class="app-bone app-bone--short"></span></div>
+                    <div class="app-card app-card--wait"><div class="tile" style="--tile-from:#1A438C;--tile-to:#052965"></div><span class="app-bone"></span><span class="app-bone app-bone--short"></span></div>
+                  </div>
+                </div>
+                <div class="app-login">
+                  <span class="app-login__icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span>
+                  <div>
+                    <p class="app-login__title">Log in for faster checkout</p>
+                    <p class="app-login__text">Save your orders and favourite stores.</p>
+                  </div>
+                  <span class="app-login__btn">Log in</span>
+                </div>
+              </div>
+              <div class="app-tabs">
+                <span class="app-tab is-on"><span class="app-tab__icon"><svg class="icon icon--fill" aria-hidden="true"><use href="#i-home"/></svg></span>Home</span>
+                <span class="app-tab"><span class="app-tab__icon"><svg class="icon" aria-hidden="true"><use href="#i-store"/></svg></span>Stores</span>
+                <span class="app-tab"><span class="app-tab__icon"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg></span>About app</span>
+                <span class="app-tab"><span class="app-tab__icon"><svg class="icon" aria-hidden="true"><use href="#i-login"/></svg></span>Log In</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How ordering works, in the app's own pieces -->
+    <section class="how" id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <header class="section-head" data-reveal>
+          <h2 class="section-title" id="how-title">How it works</h2>
+          <p class="section-lead">Order on your phone before you leave. Walk in, pick it up, go.</p>
+        </header>
+        <ol class="steps">
+          <li class="step" data-reveal>
+            <div class="step__art step__art--stores" aria-hidden="true">
+              <div class="mini-stores" id="step-stores">
+                <span class="tile mini-store"></span>
+                <span class="tile mini-store" style="--tile-from:#EFA45A;--tile-to:#C9772C"></span>
+                <span class="tile mini-store" style="--tile-from:#1A438C;--tile-to:#052965"></span>
+                <span class="tile mini-store" style="--tile-from:#6A98E0;--tile-to:#3966BA"></span>
+              </div>
+            </div>
+            <h3 class="step__title">Pick a store</h3>
+            <p class="step__text">Every partner store and its full menu, in one app.</p>
+          </li>
+          <li class="step" data-reveal>
+            <div class="step__art" aria-hidden="true">
+              <div class="mini-product">
+                <div class="mini-product__head">
+                  <img class="mini-product__photo" src="img/menu/salted-caramel-latte.jpg" alt="" width="900" height="502" loading="lazy" decoding="async">
+                  <div>
+                    <p class="mini-product__name">Salted Caramel Latte</p>
+                    <p class="mini-product__sub">Drip &amp; Co</p>
+                  </div>
+                </div>
+                <div class="mini-sizes"><span>Medium <b>₱38</b></span><span class="is-on">Large <b>₱48</b></span></div>
+                <p class="mini-addon"><span class="mini-check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>Espresso shot <b>+₱10</b></p>
+              </div>
+            </div>
+            <h3 class="step__title">Make it yours</h3>
+            <p class="step__text">Choose the size and add-ons, and leave a note for the store.</p>
+          </li>
+          <li class="step" data-reveal>
+            <div class="step__art" aria-hidden="true">
+              <div class="mini-pay">
+                <p class="mini-pay__row"><span>Salted Caramel Latte, Large</span><b>₱48</b></p>
+                <p class="mini-pay__row"><span>Espresso shot</span><b>₱10</b></p>
+                <p class="mini-pay__row mini-pay__row--total"><span>Total</span><b>₱58</b></p>
+                <span class="mini-pay__btn">Pay ₱58 with GCash</span>
+              </div>
+            </div>
+            <h3 class="step__title">Pay ahead with GCash</h3>
+            <p class="step__text">Pay before you get there, so there's nothing to settle at the counter.</p>
+          </li>
+          <li class="step" data-reveal>
+            <div class="step__art" aria-hidden="true">
+              <div class="mini-ready">
+                <div class="mini-note">
+                  <span class="mini-note__app"><img src="img/quickserve_mark.png" alt="" width="20" height="17"></span>
+                  <div class="mini-note__body">
+                    <p class="mini-note__meta">QuickServe · now</p>
+                    <p class="mini-note__title">Your order is ready</p>
+                    <p class="mini-note__text">Drip &amp; Co · Pick it up at the counter.</p>
+                  </div>
+                </div>
+                <p class="mini-ready__time">Pickup at <b>10:30 AM</b></p>
+              </div>
+            </div>
+            <h3 class="step__title">Pick up when it's ready</h3>
+            <p class="step__text">Choose a pickup time and get a heads-up when your order is ready.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- The stores, live from the app's database -->
+    <section class="stores" id="stores" aria-labelledby="stores-title">
+      <div class="wrap stores__inner">
+        <header class="stores__head" data-reveal>
+          <h2 class="section-title" id="stores-title">Stores on QuickServe</h2>
+          <p class="section-lead">Straight from the app. When a store joins, it shows up here too.</p>
+          <p class="stores__count" id="stores-count" aria-live="polite"></p>
+        </header>
+        <div class="stores__body" data-reveal>
+          <ul class="store-list" id="store-list" aria-labelledby="stores-title" aria-busy="true">
+            <li class="store-item store-item--wait" aria-hidden="true"><span class="tile"></span><span class="app-bone"></span><span class="app-bone app-bone--short"></span></li>
+            <li class="store-item store-item--wait" aria-hidden="true"><span class="tile"></span><span class="app-bone"></span><span class="app-bone app-bone--short"></span></li>
+            <li class="store-item store-item--wait" aria-hidden="true"><span class="tile"></span><span class="app-bone"></span><span class="app-bone app-bone--short"></span></li>
+            <li class="store-item store-item--wait" aria-hidden="true"><span class="tile"></span><span class="app-bone"></span><span class="app-bone app-bone--short"></span></li>
+            <li class="store-item store-item--wait" aria-hidden="true"><span class="tile"></span><span class="app-bone"></span><span class="app-bone app-bone--short"></span></li>
+            <li class="store-item store-item--wait" aria-hidden="true"><span class="tile"></span><span class="app-bone"></span><span class="app-bone app-bone--short"></span></li>
+          </ul>
+          <div class="stores__status" id="stores-status" role="status" hidden>
+            <p id="stores-status-text"></p>
+            <button class="btn btn--secondary btn--sm" id="stores-retry" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span class="btn__label">Try again</span></button>
+          </div>
+          <noscript><p class="stores__status">Turn on JavaScript to see the stores.</p></noscript>
+        </div>
+      </div>
+    </section>
+
+    <!-- For partner shops: what the store manager does, with the sold-out switch to try -->
+    <section class="owners" id="owners" aria-labelledby="owners-title">
+      <div class="wrap owners__inner">
+        <div class="owners__copy" data-reveal>
+          <h2 class="section-title" id="owners-title">For store owners</h2>
+          <p class="section-lead">Put your menu in front of every QuickServe customer, and keep it right from one page.</p>
+          <dl class="perks">
+            <div class="perk"><dt>Your own store page</dt><dd>Menu sections, sizes and prices, shown the way customers see them in the app.</dd></div>
+            <div class="perk"><dt>Sold out in one switch</dt><dd>Flip it and the app shows it straight away. Back in stock? Flip it back.</dd></div>
+            <div class="perk"><dt>Your terms, up front</dt><dd>Reservations, downpayments, refunds: say it once under “Before you order”.</dd></div>
+            <div class="perk"><dt>See it before you save</dt><dd>Every change shows a live preview of the app.</dd></div>
+          </dl>
+          <div class="owners__actions">
+            <a class="btn btn--primary btn--lg" href="/manage"><span class="btn__label">Sign in to the store manager</span><svg class="icon btn__arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+            <p class="owners__note">Owner accounts are set up by QuickServe.</p>
+          </div>
+        </div>
+
+        <div class="demo" data-reveal>
+          <div class="demo__panel">
+            <p class="demo__label">In the store manager</p>
+            <div class="demo-row">
+              <img class="demo-row__thumb" src="img/menu/sea-salt-cocoa.jpg" alt="" width="900" height="503" loading="lazy" decoding="async">
+              <div class="demo-row__body">
+                <p class="demo-row__name">Sea Salt Cocoa</p>
+                <p class="demo-row__sub">Milky Series</p>
+              </div>
+              <label class="switch demo-row__switch">
+                <input type="checkbox" role="switch" id="demo-switch" checked aria-label="Sea Salt Cocoa is available to order" aria-describedby="demo-hint">
+                <span class="switch__text" aria-hidden="true"><span class="demo-state__on">Available</span><span class="demo-state__off">Sold out</span></span>
+              </label>
+            </div>
+            <p class="demo__hint" id="demo-hint">Try it: flip the switch.</p>
+          </div>
+          <div class="demo__link" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg></div>
+          <div class="demo__panel demo__panel--app">
+            <p class="demo__label">In the app, at the same moment</p>
+            <div class="app-product demo-card" id="demo-card">
+              <span class="thumb"><img class="is-loaded" src="img/menu/sea-salt-cocoa.jpg" alt="Sea Salt Cocoa from Drip &amp; Co" width="900" height="503" loading="lazy" decoding="async"></span>
+              <div class="app-product__body">
+                <p class="app-product__name">Sea Salt Cocoa <span class="pill pill--soldout demo-card__pill">Sold out</span></p>
+                <p class="app-product__sub">Drip &amp; Co · Milky Series</p>
+                <div class="app-product__prices">
+                  <span class="price-chip">Medium <b>₱65</b></span>
+                  <span class="price-chip">Large <b>₱75</b></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing call -->
+    <section class="cta" aria-labelledby="cta-title">
+      <div class="wrap cta__inner" data-reveal>
+        <h2 class="section-title cta__title" id="cta-title">One account for every store.</h2>
+        <p class="cta__lead">Create it here, then log in to the QuickServe app with the same email.</p>
+        <a class="btn btn--primary btn--lg" href="/signup"><span class="btn__label">Create your account</span><svg class="icon btn__arrow" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer__top">
+        <div class="footer__about">
+          <a class="brand" href="/" aria-label="QuickServe home">
+            <span class="brand__mark"><img src="img/quickserve_mark.png" alt="" width="26" height="22"></span>
+            <span class="brand__name">QuickServe</span>
+          </a>
+          <p class="footer__line">Pre-ordering for local food and drink stores.</p>
+        </div>
+        <nav class="footer__nav" aria-label="Footer">
+          <a href="#how">How it works</a>
+          <a href="#stores">Stores</a>
+          <a href="#owners">For store owners</a>
+          <a href="/signup">Create account</a>
+          <a href="/manage">Owner sign in</a>
+        </nav>
+      </div>
+      <div class="footer__mark" aria-hidden="true"><p class="footer__word">QuickServe</p></div>
+      <p class="footer__legal">© 2026 QuickServe</p>
+    </div>
+  </footer>
+
+  <script type="module" src="lib/transitions.js"></script>
+  <script type="module" src="landing.js"></script>
+</body>
+</html>
