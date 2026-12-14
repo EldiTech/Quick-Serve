@@ -15,6 +15,7 @@ export function mountMenu(el, ctx) {
   let error = false;
   const flipped = new Map(); // id -> the state just chosen, until the menu shows it
   const failed = new Set();  // ids whose last flip wasn't saved
+  const attempts = new Map(); // id -> flips tried, so a late answer can tell it's the latest
   let sectionOrder = [];
 
   const searchInput = h('input', {
@@ -51,11 +52,20 @@ export function mountMenu(el, ctx) {
   });
 
   async function flip(item, on) {
+    const attempt = (attempts.get(item.id) ?? 0) + 1;
+    attempts.set(item.id, attempt);
     flipped.set(item.id, on);
     failed.delete(item.id);
     render();
+    // A flip that lands after "Not saved" clears the message (the live menu
+    // already shows it), unless the item has been flipped again since.
+    const late = (ok) => {
+      if (!ok || attempts.get(item.id) !== attempt) return;
+      failed.delete(item.id);
+      render();
+    };
     try {
-      await saveFields(db, doc(db, 'stores', storeId, 'menu', item.id), { available: on });
+      await saveFields(db, doc(db, 'stores', storeId, 'menu', item.id), { available: on }, late);
     } catch {
       // Back as the menu has it, unless it was flipped again meanwhile. (The
       // local copy may already have shown the flip and cleared it from

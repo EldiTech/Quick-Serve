@@ -13,6 +13,7 @@ import {
 } from '../lib/orders.js';
 import { formatPhone } from '../lib/owner-settings.js';
 import { h, show, icon } from '../lib/dom.js';
+import { withDeadline } from '../lib/deadline.js';
 
 const TIMEOUT_MS = 15_000;
 
@@ -20,27 +21,22 @@ const TIMEOUT_MS = 15_000;
  * Moves the order, as the owner saw it, by `change`. Re-reads it in a
  * transaction and writes only if its status and payment are still what the
  * owner saw. Throws Error(ORDER_CHANGED) when someone moved it first, and
- * Error(NOT_SAVED) when it couldn't be saved.
+ * Error(NOT_SAVED) when it couldn't be saved. If it finishes after the time
+ * limit, onLate(ok, moved) says how it went.
  */
-export async function changeOrder(db, seen, change) {
+export async function changeOrder(db, seen, change, onLate) {
   const ref = doc(db, 'orders', seen.id);
   let moved;
-  let timer;
   try {
-    moved = await Promise.race([
-      runTransaction(db, async (tx) => {
-        const snap = await tx.get(ref);
-        if (!snap.exists() || !stillAsSeen(seen, orderOf(snap.id, snap.data()))) return true;
-        tx.update(ref, { ...change, updatedAt: serverTimestamp() });
-        return false;
-      }),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS); }),
-    ]);
+    moved = await withDeadline(runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists() || !stillAsSeen(seen, orderOf(snap.id, snap.data()))) return true;
+      tx.update(ref, { ...change, updatedAt: serverTimestamp() });
+      return false;
+    }), TIMEOUT_MS, onLate);
   } catch (err) {
     console.error('Order not changed', err);
     throw new Error(NOT_SAVED);
-  } finally {
-    clearTimeout(timer);
   }
   if (moved) throw new Error(ORDER_CHANGED);
 }
@@ -64,6 +60,7 @@ export function openOrder(orderId, ctx) {
   let order = null;        // as last heard
   let busy = false;        // a change is on its way
   let message = null;      // the last change's error, shown under the buttons
+  let attempts = 0;        // counts changes tried, so a late answer can tell it's the latest
   let receiptKey = null;   // which receipt is showing (it changes with the payment)
   let receiptUrl = null;
   let receiptState = 'none'; // none | loading | shown | failed
@@ -163,11 +160,19 @@ export function openOrder(orderId, ctx) {
   // ---------------------------------------------------------------- changes
 
   async function send(seen, change) {
+    const attempt = ++attempts;
     busy = true;
     message = null;
     render();
+    // A change that lands after "Not saved" corrects the message, unless a
+    // newer change has been tried since.
+    const late = (ok, moved) => {
+      if (!ok || closed || attempt !== attempts) return;
+      message = moved ? ORDER_CHANGED : null;
+      render();
+    };
     try {
-      await changeOrder(db, seen, change);
+      await changeOrder(db, seen, change, late);
     } catch (err) {
       message = err.message === ORDER_CHANGED ? ORDER_CHANGED : NOT_SAVED;
     } finally {

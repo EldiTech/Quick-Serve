@@ -12,17 +12,11 @@ import {
 } from '../lib/owner-settings.js';
 import { NOT_SAVED } from '../lib/orders.js';
 import { h, show, icon } from '../lib/dom.js';
+import { withDeadline } from '../lib/deadline.js';
 
 const MAX_SIDE = 1024;
 const NOT_A_PICTURE = "That file isn't a picture. Choose a PNG or JPEG.";
 const TIMEOUT_MS = 15_000;
-
-/** Rejects with a timeout error when `promise` takes too long. */
-function inTime(promise) {
-  let timer;
-  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), TIMEOUT_MS); })])
-    .finally(() => clearTimeout(timer));
-}
 
 /** The chosen file as a JPEG that fits the rules, or throws a message. */
 async function qrPicture(file) {
@@ -89,12 +83,16 @@ export function mountSettings(el, ctx) {
   const pause = h('input', { type: 'checkbox', role: 'switch', id: 'set-paused' });
   const pauseStatus = status();
   let pausing = null; // the state just chosen, until the store shows it
+  let pauseAttempts = 0; // counts saves tried, so a late answer can tell it's the latest
   pause.addEventListener('change', async () => {
     const on = pause.checked;
+    const attempt = ++pauseAttempts;
     pausing = on;
     pauseStatus.set('');
+    // Saved after "Not saved": clear the message; the live store sets the switch.
+    const late = (ok) => { if (ok && !stopped && attempt === pauseAttempts) pauseStatus.set(''); };
     try {
-      await saveFields(db, storeRef, { paused: on });
+      await saveFields(db, storeRef, { paused: on }, late);
     } catch {
       pausing = null;
       pause.checked = store?.paused === true;
@@ -114,8 +112,9 @@ export function mountSettings(el, ctx) {
   const lead = field('set-lead', 'Order ahead (days)', leadInput, '0 means same day only.');
   const timingStatus = status();
   let timingDirty = false;
+  let timingAttempts = 0; // saves tried and edits made, so a late answer can tell nothing changed since
   for (const input of [prepInput, leadInput]) {
-    input.addEventListener('input', () => { timingDirty = true; timingStatus.set(''); prep.error(null); lead.error(null); });
+    input.addEventListener('input', () => { timingAttempts++; timingDirty = true; timingStatus.set(''); prep.error(null); lead.error(null); });
   }
   const timingSave = h('button', { class: 'btn btn--primary', type: 'submit' }, h('span', { class: 'btn__label' }, 'Save'));
   const timingForm = h('form', { novalidate: true }, h('div', { class: 'field-row' }, prep.el, lead.el),
@@ -130,8 +129,14 @@ export function mountSettings(el, ctx) {
     if (l === null) { leadInput.focus(); return; }
     timingSave.disabled = true;
     timingStatus.set('Saving…', 'info');
+    const attempt = ++timingAttempts;
+    const late = (ok) => {
+      if (!ok || stopped || attempt !== timingAttempts) return;
+      timingDirty = false;
+      timingStatus.set('Saved');
+    };
     try {
-      await saveFields(db, storeRef, { prepMinutes: p, leadDays: l });
+      await saveFields(db, storeRef, { prepMinutes: p, leadDays: l }, late);
       timingDirty = false;
       timingStatus.set('Saved');
     } catch {
@@ -157,8 +162,9 @@ export function mountSettings(el, ctx) {
   const name = field('set-name', 'Name on GCash', nameInput);
   const gcashStatus = status();
   let gcashDirty = false;
-  numberInput.addEventListener('input', () => { gcashDirty = true; number.error(null); gcashStatus.set(''); });
-  nameInput.addEventListener('input', () => { gcashDirty = true; name.error(null); gcashStatus.set(''); });
+  let gcashAttempts = 0; // saves tried and edits made, so a late answer can tell nothing changed since
+  numberInput.addEventListener('input', () => { gcashAttempts++; gcashDirty = true; number.error(null); gcashStatus.set(''); });
+  nameInput.addEventListener('input', () => { gcashAttempts++; gcashDirty = true; name.error(null); gcashStatus.set(''); });
 
   function drawPreview() {
     const url = chosen?.url ?? savedUrl;
@@ -177,6 +183,7 @@ export function mountSettings(el, ctx) {
       const pic = await qrPicture(file);
       if (chosen?.url) URL.revokeObjectURL(chosen.url);
       chosen = { ...pic, url: URL.createObjectURL(new Blob([pic.bytes], { type: 'image/jpeg' })) };
+      gcashAttempts++;
       gcashDirty = true;
       drawPreview();
     } catch (err) {
@@ -226,8 +233,20 @@ export function mountSettings(el, ctx) {
     gcashSave.disabled = true;
     gcashStatus.set('Saving…', 'info');
     const pic = chosen;
+    const attempt = ++gcashAttempts;
+    const saved = () => {
+      if (chosen === pic && pic) { URL.revokeObjectURL(pic.url); chosen = null; }
+      gcashDirty = false;
+      gcashStatus.set('GCash details saved');
+      fill(); // shows the numbers as saved
+    };
+    // Saved after "Not saved", and nothing changed since: say so. A late
+    // refusal (no QR any more, store gone) leaves "Not saved".
+    const late = (ok, refusedLate) => {
+      if (ok && refusedLate === null && !stopped && attempt === gcashAttempts) saved();
+    };
     try {
-      const refused = await inTime(runTransaction(db, async (tx) => {
+      const refused = await withDeadline(runTransaction(db, async (tx) => {
         const snap = await tx.get(storeRef);
         if (!snap.exists()) return NOT_SAVED;
         const data = snap.data();
@@ -247,13 +266,10 @@ export function mountSettings(el, ctx) {
         }
         tx.update(storeRef, { gcash: { qr, number: n, name: nm }, updatedAt: serverTimestamp() });
         return null;
-      }));
+      }), TIMEOUT_MS, late);
       if (refused === CHOOSE_QR) { qrErr(CHOOSE_QR); gcashStatus.set(''); return; }
       if (refused) throw new Error(refused);
-      if (chosen === pic && pic) { URL.revokeObjectURL(pic.url); chosen = null; }
-      gcashDirty = false;
-      gcashStatus.set('GCash details saved');
-      fill(); // shows the numbers as saved
+      saved();
     } catch (err) {
       console.error('GCash not saved', err);
       gcashStatus.set(NOT_SAVED, 'error');
