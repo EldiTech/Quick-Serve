@@ -151,3 +151,20 @@ dialog.receipt-big { width: min(720px, calc(100vw - 32px)); }
 .reason-pick:hover { border-color: var(--control-hover); }
 .reason-pick[aria-pressed='true'] { border-color: var(--navy); background: var(--navy); color: #fff; }
 .reason-pick:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* ---------------------------------------------------------------- menu switches */
+
+.menu-groups { display: grid; gap: 16px; }
+@media (min-width: 900px) {
+  .menu-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+.menu-group { padding: 12px; border-radius: var(--r-lg); background: var(--paper-deep); }
+.menu-list { display: grid; margin: 0; padding: 0; list-style: none; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
+.menu-row { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 10px 14px 10px 16px; }
+.menu-row + .menu-row { border-top: 1px solid var(--line); }
+.menu-row__text { flex: 1; min-width: 0; }
+.menu-row__name { font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+.menu-row__price { font-size: var(--fs-small); font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.menu-row--off .menu-row__name { color: var(--text-2); }
+.menu-row__error { margin-top: 4px; font-size: var(--fs-tiny); font-weight: 800; color: var(--danger); }
+.menu-row .switch__text { min-width: 5.2em; }
