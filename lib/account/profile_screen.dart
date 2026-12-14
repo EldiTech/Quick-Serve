@@ -335,7 +335,7 @@ class _YourStoresState extends State<_YourStores> {
   }
 }
 
-/// A store this person runs: its name over "Open store screen".
+/// A store this person runs: its name over "Manage store".
 class _StoreRow extends StatelessWidget {
   const _StoreRow({required this.name, required this.onTap});
 
@@ -363,7 +363,7 @@ class _StoreRow extends StatelessWidget {
                       style: Brand.text(16.5, weight: 700, color: Brand.ink),
                     ),
                     Text(
-                      'Open store screen',
+                      'Manage store',
                       style: Brand.text(14, weight: 800, color: Brand.royal),
                     ),
                   ],

@@ -475,7 +475,7 @@ class _Header extends StatelessWidget {
         ? null
         : OutlinedButton.icon(
             onPressed: () => device.call(store.phone),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 56)),
             icon: const Icon(Icons.call_outlined, size: 20),
             label: const Text('Call'),
           );
@@ -547,37 +547,67 @@ class _Header extends StatelessWidget {
                     label: 'Directions to ${store.name}',
                     value: store.address,
                     excludeSemantics: true,
-                    child: InkWell(
-                      onTap: () => device.openMaps(
-                        geo: store.geo,
-                        address: store.address,
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.place_outlined,
-                              size: 20,
-                              color: Brand.royal,
+                    child: Material(
+                      color: Brand.skyLight,
+                      borderRadius: BorderRadius.circular(16),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => device.openMaps(
+                          geo: store.geo,
+                          address: store.address,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 56),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+                            child: Row(
+                              children: [
+                                // The pin, in a royal disc.
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Brand.royal,
+                                  ),
+                                  child: const Icon(
+                                    Icons.place_rounded,
+                                    size: 22,
+                                    color: Brand.paperLight,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Location',
+                                        style: Brand.text(
+                                          15,
+                                          weight: 900,
+                                          color: Brand.navy,
+                                        ),
+                                      ),
+                                      Text(
+                                        store.address,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Brand.text(
+                                          13,
+                                          weight: 600,
+                                          color: Brand.slate,
+                                          height: 1.2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                store.address,
-                                style:
-                                    Brand.text(
-                                      14,
-                                      weight: 700,
-                                      color: Brand.royal,
-                                    ).copyWith(
-                                      decoration: TextDecoration.underline,
-                                      decorationColor: Brand.royal,
-                                    ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),

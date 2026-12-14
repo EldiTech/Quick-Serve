@@ -221,12 +221,30 @@ void main() {
 
     testWidgets('open now', (tester) async {
       await showCard(tester, sampleStore());
-      expect(find.text('Open · closes 9:00 PM'), findsOneWidget);
+      expect(find.text('Open'), findsOneWidget);
+      expect(find.text('Closes 9:00 PM'), findsOneWidget);
+    });
+
+    testWidgets('closed today, opens a later day', (tester) async {
+      // Only open Wednesdays, 10:00 AM to 8:00 PM.
+      await showCard(
+        tester,
+        Store(
+          'Papa',
+          'Food',
+          storeTiles['royal']!,
+          id: 'papa',
+          hours: const {3: OpenHours(600, 1200)},
+        ),
+      );
+      expect(find.text('Closed'), findsOneWidget);
+      expect(find.text('Opens Wed 10:00 AM'), findsOneWidget);
     });
 
     testWidgets('paused', (tester) async {
       await showCard(tester, sampleStore(paused: true));
-      expect(find.text('Not taking orders right now'), findsOneWidget);
+      expect(find.text('Paused'), findsOneWidget);
+      expect(find.text('Not taking orders'), findsOneWidget);
     });
 
     testWidgets('no hours: nothing about opening', (tester) async {

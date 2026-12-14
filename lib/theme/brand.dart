@@ -40,6 +40,10 @@ abstract final class Brand {
   /// The chef's-hat tint; selected chips and indicators.
   static const skyLight = Color(0xFFD6E5FC);
 
+  /// "Open" badges. The logo has no green, but a store being open is the one
+  /// thing that must read at a glance; white text on it is 5.4:1.
+  static const open = Color(0xFF1E7B45);
+
   /// The burger bun; the one warm accent, used sparingly.
   static const bun = Color(0xFFE99A4F);
 

@@ -31,13 +31,16 @@ class StoresScreen extends StatelessWidget {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                     sliver: SliverGrid.builder(
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 220,
-                            mainAxisSpacing: 14,
-                            crossAxisSpacing: 14,
-                            childAspectRatio: 0.9,
-                          ),
+                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 220,
+                        mainAxisSpacing: 14,
+                        crossAxisSpacing: 14,
+                        // The logo's room plus four lines of text (name,
+                        // category, Open/Closed, hours), which grow with
+                        // the phone's text size.
+                        mainAxisExtent:
+                            118 + MediaQuery.textScalerOf(context).scale(92),
+                      ),
                       itemCount: count,
                       itemBuilder: (_, i) => StoreCard(store: stores[i]),
                     ),

@@ -9,6 +9,7 @@ import '../stores/store_data.dart';
 import '../stores/store_repository.dart';
 import '../theme/brand.dart';
 import '../widgets/page_parts.dart';
+import '../widgets/store_tile.dart';
 import 'owner_repository.dart';
 import 'store_side_screen.dart';
 
@@ -71,9 +72,7 @@ class _OwnerStoreCardsState extends State<OwnerStoreCards> {
                 _OwnerStoreCard(
                   key: ValueKey(id),
                   storeId: id,
-                  name:
-                      stores.data?.where((s) => s.id == id).firstOrNull?.name ??
-                      id,
+                  store: stores.data?.where((s) => s.id == id).firstOrNull,
                 ),
             ],
           );
@@ -84,10 +83,12 @@ class _OwnerStoreCardsState extends State<OwnerStoreCards> {
 }
 
 class _OwnerStoreCard extends StatefulWidget {
-  const _OwnerStoreCard({super.key, required this.storeId, required this.name});
+  const _OwnerStoreCard({super.key, required this.storeId, this.store});
 
   final String storeId;
-  final String name;
+
+  /// Null until the stores have loaded; the card then shows the id.
+  final Store? store;
 
   @override
   State<_OwnerStoreCard> createState() => _OwnerStoreCardState();
@@ -115,52 +116,80 @@ class _OwnerStoreCardState extends State<_OwnerStoreCard> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
       child: SoftCard(
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-        child: Row(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const IconDisc(Icons.storefront_rounded, size: 46),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.name,
-                    style: Brand.text(16, weight: 900, color: Brand.ink),
+            Row(
+              children: [
+                // The store's own logo, as on its card in Stores.
+                SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: switch (widget.store) {
+                    final store? => StoreTile(
+                      store: store,
+                      radius: 18,
+                      badgeSize: 28,
+                    ),
+                    null => const IconDisc(Icons.storefront_rounded, size: 64),
+                  },
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.store?.name ?? widget.storeId,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Brand.text(17, weight: 900, color: Brand.ink),
+                      ),
+                      const SizedBox(height: 2),
+                      StreamBuilder<List<OrderRecord>>(
+                        stream: _orders,
+                        builder: (context, snap) {
+                          final orders = snap.data;
+                          final String text;
+                          if (snap.hasError) {
+                            text = "Couldn't check for new orders";
+                          } else if (orders == null) {
+                            text = 'Checking for new orders…';
+                          } else {
+                            text = newOrdersLabel(
+                              orders
+                                  .where((o) => o.status == OrderStatus.sent)
+                                  .length,
+                            );
+                          }
+                          return Text(
+                            text,
+                            style: Brand.text(
+                              14,
+                              weight: 700,
+                              color: Brand.slate,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  StreamBuilder<List<OrderRecord>>(
-                    stream: _orders,
-                    builder: (context, snap) {
-                      final orders = snap.data;
-                      final String text;
-                      if (snap.hasError) {
-                        text = "Couldn't check for new orders";
-                      } else if (orders == null) {
-                        text = 'Checking for new orders…';
-                      } else {
-                        text = newOrdersLabel(
-                          orders
-                              .where((o) => o.status == OrderStatus.sent)
-                              .length,
-                        );
-                      }
-                      return Text(
-                        text,
-                        style: Brand.text(14, weight: 700, color: Brand.slate),
-                      );
-                    },
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            TextButton(
+            const SizedBox(height: 14),
+            FilledButton.icon(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
                   builder: (_) => StoreSideScreen(storeId: widget.storeId),
                 ),
               ),
-              child: const Text('Open store screen'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              icon: const Icon(Icons.storefront_rounded, size: 20),
+              label: const Text('Manage store'),
             ),
           ],
         ),

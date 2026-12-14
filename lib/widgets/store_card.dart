@@ -38,6 +38,84 @@ class OpenStatusText extends StatelessWidget {
   }
 }
 
+/// A pill saying "Open", "Closed" or "Paused" with a dot: green when the
+/// store is taking orders, slate when it isn't. White text either way.
+class StatusBadge extends StatelessWidget {
+  const StatusBadge(this.badge, {super.key});
+
+  final StoreBadge badge;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: badge.open ? Brand.open : Brand.slate,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 3, 10, 3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Brand.paperLight,
+              ),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              badge.label,
+              style: Brand.text(12.5, weight: 900, color: Brand.paperLight),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The category on one line, with its icon: "🍴 Food". "Food and Beverages"
+/// keeps its wording and gets both icons, scaled down if it is too wide.
+class _CategoryLine extends StatelessWidget {
+  const _CategoryLine(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final icons = <IconData>{
+      for (final part in label.split(RegExp(r'\s+and\s+|\s*[&,/]\s*')))
+        ?categoryIcon(part),
+    };
+    // A fixed height (it grows with the text size), so shrinking a long
+    // category never moves the lines under it out of step with a neighbour.
+    return SizedBox(
+      height: MediaQuery.textScalerOf(context).scale(22),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final icon in icons) ...[
+              Icon(icon, size: 15, color: Brand.royal),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              maxLines: 1,
+              style: Brand.text(14.5, weight: 600, color: Brand.slate),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A small icon for the two kinds of store the app knows, null for any other
 /// wording.
 IconData? categoryIcon(String category) =>
@@ -57,6 +135,7 @@ class StoreCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final badge = storeBadge(store, ClockScope.nowOf(context));
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -87,31 +166,28 @@ class StoreCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: text.titleMedium,
               ),
-              // A long category ("Food and Beverages") wraps to a second line
-              // rather than being cut off.
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (categoryIcon(store.label) case final icon?) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Icon(icon, size: 15, color: Brand.royal),
-                    ),
-                    const SizedBox(width: 5),
-                  ],
-                  Expanded(
-                    child: Text(
-                      store.label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(color: Brand.slate),
-                    ),
+              const SizedBox(height: 2),
+              // One line, always: a long category ("Food and Beverages") is
+              // shrunk a little to fit rather than wrapped or cut off.
+              _CategoryLine(store.label),
+              if (badge != null) ...[
+                const SizedBox(height: 5),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: StatusBadge(badge),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  badge.detail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Brand.text(
+                    13,
+                    weight: 800,
+                    color: badge.open ? Brand.open : Brand.slate,
                   ),
-                ],
-              ),
-              if (openStatus(store, ClockScope.nowOf(context))
-                  case final status?)
-                OpenStatusText(status, store: store, size: 13),
+                ),
+              ],
             ],
           ),
         ),

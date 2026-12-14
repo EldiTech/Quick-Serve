@@ -74,7 +74,7 @@ void main() {
       expect(find.text('Linked to Drip & Co'), findsOneWidget);
       expect(find.text('Link your store'), findsNothing);
       expect(owners.storesByUid['user1abc'], ['drip-and-co']);
-      expect(find.text('Open store screen'), findsOneWidget);
+      expect(find.text('Manage store'), findsOneWidget);
       expect(find.text('I run a store'), findsNothing);
     });
 
@@ -94,7 +94,7 @@ void main() {
     });
   });
 
-  testWidgets('Open store screen shows the store and its three tabs', (
+  testWidgets('Manage store shows the store and its three tabs', (
     tester,
   ) async {
     await _open(
@@ -105,7 +105,7 @@ void main() {
         },
       ),
     );
-    await _tapText(tester, 'Open store screen');
+    await _tapText(tester, 'Manage store');
     expect(find.byType(StoreSideScreen), findsOneWidget);
     expect(find.widgetWithText(AppBar, 'Drip & Co'), findsOneWidget);
     for (final label in ['Orders', 'Menu', 'Settings']) {
@@ -148,7 +148,7 @@ void main() {
       expect(inCards(find.text('Drip & Co')), findsOneWidget);
       expect(inCards(find.text('2 new orders')), findsOneWidget);
 
-      await tester.tap(inCards(find.text('Open store screen')));
+      await tester.tap(inCards(find.text('Manage store')));
       await tester.pumpAndSettle();
       expect(find.byType(StoreSideScreen), findsOneWidget);
     });
@@ -169,7 +169,7 @@ void main() {
     ) async {
       await _open(tester, tab: AppTab.home, owners: FakeOwnerRepository());
       expect(find.byType(OwnerStoreCards), findsOneWidget);
-      expect(inCards(find.text('Open store screen')), findsNothing);
+      expect(inCards(find.text('Manage store')), findsNothing);
     });
   });
 }

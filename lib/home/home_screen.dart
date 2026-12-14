@@ -76,9 +76,10 @@ class HomeScreen extends StatelessWidget {
               StoresBuilder(
                 builder: (context, stores) {
                   return SizedBox(
-                    // Logo area (146) plus room for the two text lines, which
-                    // grows with the phone's text size so nothing is squeezed.
-                    height: 146 + MediaQuery.textScalerOf(context).scale(44),
+                    // Logo area plus room for the four text lines (name,
+                    // category, Open/Closed, hours), which grows with the
+                    // phone's text size so nothing is squeezed.
+                    height: 140 + MediaQuery.textScalerOf(context).scale(92),
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 20),
