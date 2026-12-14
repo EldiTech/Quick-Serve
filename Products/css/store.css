@@ -40,3 +40,52 @@
   .owner-head .tabs { width: 100%; }
   .owner-head .tabs__tab { flex: 1; justify-content: center; }
 }
+
+/* ---------------------------------------------------------------- orders board */
+
+.board__tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.board__search { flex: 0 1 360px; min-width: 220px; }
+.board__search .search__input { padding-right: 48px; text-transform: uppercase; }
+.board__search .search__input::placeholder { text-transform: none; }
+.board__search .search__input::-webkit-search-cancel-button { display: none; }
+.board__clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.board__tools .btn--secondary { margin-left: auto; }
+
+/* Stacked on a phone or a narrow window; five columns side by side from 1000px. */
+.board { display: grid; gap: 16px; }
+@media (min-width: 1000px) {
+  .board { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; gap: 12px; }
+}
+.board__col { padding: 12px; border-radius: var(--r-lg); background: var(--paper-deep); }
+.board__title {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 2px 4px 12px; font-size: var(--fs-body); font-weight: 900; color: var(--navy);
+}
+.board__count {
+  min-width: 26px; padding: 1px 8px; border-radius: 999px; background: var(--surface);
+  font-size: var(--fs-tiny); font-weight: 800; color: var(--text-2); text-align: center; font-variant-numeric: tabular-nums;
+}
+.board__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.board__none { margin: 0 4px 4px; font-size: var(--fs-small); font-weight: 700; color: var(--text-3); }
+.board__empty { margin-bottom: 16px; padding: 32px 24px; }
+.board__problem { margin: 24px auto; }
+
+.order-card {
+  display: grid; justify-items: start; gap: 2px; width: 100%; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); cursor: pointer;
+  font: inherit; text-align: left; color: var(--ink);
+  transition: border-color var(--fast), box-shadow var(--fast);
+}
+.order-card:hover { border-color: var(--line-strong); box-shadow: var(--shadow-hover); }
+.order-card:focus-visible { outline: none; box-shadow: var(--ring); }
+.order-card__who { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.order-card__who strong { font-weight: 900; color: var(--navy); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.order-card__line { font-size: var(--fs-small); font-weight: 700; color: var(--text-2); }
+.order-card .chip { margin-top: 6px; }
+/* A receipt to check: the one thing on the board that needs the owner now. */
+.order-card--act { border-color: var(--bun); box-shadow: inset 4px 0 0 var(--bun); }
+.order-card--act:hover { border-color: var(--bun); box-shadow: inset 4px 0 0 var(--bun), var(--shadow-hover); }
+
+.chip--act { background: var(--note-icon-bg); color: var(--warn); }
+.chip--bad { background: var(--danger-bg); color: var(--danger); }
+.chip--ok { background: var(--ok-bg); color: var(--ok); }
