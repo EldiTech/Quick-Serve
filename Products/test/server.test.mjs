@@ -1,4 +1,4 @@
-// Starts the site's own server (serve.mjs) and checks its addresses.
+// Starts the site's own server (tools/serve.mjs) and checks its addresses.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -12,7 +12,7 @@ const base = `http://localhost:${PORT}`;
 let server;
 
 before(() => new Promise((resolve, reject) => {
-  server = spawn(process.execPath, ['serve.mjs'], { cwd: root, env: { ...process.env, PORT: String(PORT) } });
+  server = spawn(process.execPath, ['tools/serve.mjs'], { cwd: root, env: { ...process.env, PORT: String(PORT) } });
   const timer = setTimeout(() => reject(new Error('server did not start')), 8000);
   server.stdout.on('data', (d) => { if (String(d).includes('http://localhost')) { clearTimeout(timer); resolve(); } });
 }));
@@ -69,13 +69,13 @@ test('a trailing-slash redirect never leaves this site', async () => {
 });
 
 test('private files stay private', async () => {
-  for (const path of ['/serve.mjs', '/README.md', '/start.cmd', '/test/server.test.mjs']) {
+  for (const path of ['/tools/serve.mjs', '/README.md', '/tools/start.cmd', '/test/server.test.mjs']) {
     assert.equal((await get(path)).status, 404, path);
   }
 });
 
 test('the public Firebase settings are served as a script', async () => {
-  const res = await get('/firebase-public.js');
+  const res = await get('/js/firebase/firebase-public.js');
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type'), /text\/javascript/);
 });
@@ -106,7 +106,7 @@ test('/download/ redirects to /download', async () => {
 
 test('the app file is saved, not opened, and has its size announced (skipped when not built here)', async (t) => {
   const file = fileURLToPath(new URL('../downloads/QuickServe.apk', import.meta.url));
-  if (!existsSync(file)) return t.skip('downloads/QuickServe.apk is not here: run node publish-apk.mjs');
+  if (!existsSync(file)) return t.skip('downloads/QuickServe.apk is not here: run node tools/publish-apk.mjs');
   const res = await fetch(base + '/downloads/QuickServe.apk', { method: 'HEAD' });
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('content-type'), 'application/vnd.android.package-archive');
@@ -120,5 +120,5 @@ test('a folder is not served as a file', async () => {
 });
 
 test('the publishing script is not served', async () => {
-  assert.equal((await get('/publish-apk.mjs')).status, 404);
+  assert.equal((await get('/tools/publish-apk.mjs')).status, 404);
 });

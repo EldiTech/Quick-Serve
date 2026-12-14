@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   INVITE_ALPHABET, PIN_BOX, PIN_FORMAT_ERROR, PIN_PLACE_ERROR,
   inviteDoc, newInviteCode, parsePin, pinText,
-} from '../lib/details.js';
+} from '../js/lib/details.js';
 
 test('parsePin reads "latitude, longitude", with or without the space', () => {
   assert.deepEqual(parsePin('14.5995, 120.9842'), { lat: 14.5995, lng: 120.9842 });

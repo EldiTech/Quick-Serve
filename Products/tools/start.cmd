@@ -1,4 +1,4 @@
 @echo off
-cd /d "%~dp0"
+cd /d "%~dp0.."
 start "" http://localhost:5173
-node serve.mjs
+node tools\serve.mjs

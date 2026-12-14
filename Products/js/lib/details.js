@@ -48,7 +48,7 @@ export function newInviteCode(randomBytes = (n) => crypto.getRandomValues(new Ui
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * The invite document, valid for 7 days and not used yet. app.js adds
+ * The invite document, valid for 7 days and not used yet. manage.js adds
  * createdAt: serverTimestamp() when it saves it.
  */
 export function inviteDoc(storeId, adminUid, now) {

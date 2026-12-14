@@ -18,7 +18,7 @@ import {
   getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
   onSnapshot, serverTimestamp, deleteField, Bytes, writeBatch,
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
-import { firebaseConfig, databaseId, localLogin, firebaseAccount } from './firebase-config.js';
+import { firebaseConfig, databaseId, localLogin, firebaseAccount } from './firebase/firebase-config.js';
 import {
   TILES, numberOr, plain, badge, validImage, categoriesOf, categoryLabel, categoryKinds,
   tileColors, menuOrder,
@@ -630,6 +630,7 @@ function renderStores() {
 
   if (!ready) {
     for (const id of ['stores-toolbar', 'stores-results', 'stores-empty', 'stores-nomatch', 'stores-pager']) show($(id), false);
+    delete grid.dataset.painted;
     grid.replaceChildren(...(loading ? storeSkeletons(8) : []));
     grid.classList.toggle('skeleton', loading);
     return;
@@ -661,7 +662,11 @@ function renderStores() {
   renderPager($('stores-pager'), $('stores-pager-top'), shown.length, state.storePage, STORES_PER_PAGE, 'store', goTo);
 
   const onPage = shown.slice((state.storePage - 1) * STORES_PER_PAGE, state.storePage * STORES_PER_PAGE);
+  const paintKey = String(state.storePage);
+  const entering = grid.dataset.painted !== paintKey;
+  grid.dataset.painted = paintKey;
   keepFocus(() => grid.replaceChildren(...onPage.map((s) => h('li', {}, storeCard(s)))));
+  if (entering) playEnter(grid, '.store-card');
 }
 
 function storeCard(s) {
@@ -1020,9 +1025,10 @@ function renderProducts(store) {
   list.setAttribute('aria-busy', String(loading));
 
   if (!m.ready || !store) {
-    for (const id of ['products-toolbar', 'products-results', 'products-empty', 'products-nomatch', 'products-pager']) show($(id), false);
+    for (const id of ['products-toolbar', 'products-jump', 'products-results', 'products-empty', 'products-nomatch', 'products-pager']) show($(id), false);
     list.classList.toggle('skeleton', loading);
-    list.replaceChildren(...(loading ? [itemSkeletons(6, true)] : []));
+    delete list.dataset.painted; // the next real paint is a first load, so it gets the entrance
+    list.replaceChildren(...(loading ? [itemSkeletons(8, true)] : []));
     return;
   }
   list.classList.remove('skeleton');
@@ -1054,6 +1060,8 @@ function renderProducts(store) {
     : [h('b', {}, String(all.length)), all.length === 1 ? ' product' : ' products',
       soldOut ? ` · ${soldOut} sold out` : '']));
 
+  renderJump(items, f.sort === 'order');
+
   state.productPage = clampPage(state.productPage, items.length, PRODUCTS_PER_PAGE);
   renderPager($('products-pager'), $('products-pager-top'), items.length, state.productPage, PRODUCTS_PER_PAGE, 'product', (n) => {
     state.productPage = n;
@@ -1076,20 +1084,67 @@ function renderProducts(store) {
     }
     for (const [name, group] of sections) {
       const total = all.filter((p) => (p.section || 'Other') === name).length;
-      blocks.push(h('h3', { class: 'list-section' }, name, h('span', { class: 'list-section__count' }, plural(total, 'product'))));
-      blocks.push(h('ul', { class: 'items' }, group.map((item) => productRow(item, store))));
+      blocks.push(h('h3', { class: 'items__section', tabindex: '-1', 'data-section': name }, name, h('span', { class: 'items__count' }, plural(total, 'product'))));
+      // data-n="1" lets the stylesheet lay a one-product section out as a single line (see "A product tile").
+      blocks.push(h('ul', { class: 'items', 'data-n': String(Math.min(group.length, 2)) }, group.map((item) => productRow(item, store))));
     }
   }
+  // The entrance plays on a first load or a page change, not while searching, filtering or flipping a switch.
+  const paintKey = String(state.productPage);
+  const entering = list.dataset.painted !== paintKey;
+  list.dataset.painted = paintKey;
   keepFocus(() => list.replaceChildren(...blocks));
+  if (entering) playEnter(list, '.items__section, .product');
 }
 
+// A row of section links above the list. The menu is split over pages, so a link first moves to the page
+// where its section starts, then scrolls to the section's title. Only shown in menu order (a sorted list has
+// no section titles) and when there is more than one section to jump between.
+function renderJump(items, inMenuOrder) {
+  const nav = $('products-jump');
+  const counts = new Map();
+  items.forEach((p) => { const key = p.section || 'Other'; counts.set(key, (counts.get(key) ?? 0) + 1); });
+  show(nav, inMenuOrder && counts.size > 1);
+  if (!inMenuOrder || counts.size < 2) { nav.replaceChildren(); return; }
+  nav.replaceChildren(...[...counts].map(([name, n]) => h('button', {
+    class: 'jump__chip', type: 'button', 'data-focus-key': `jump:${name}`,
+    onclick: () => {
+      const first = items.findIndex((p) => (p.section || 'Other') === name);
+      state.productPage = Math.floor(first / PRODUCTS_PER_PAGE) + 1;
+      renderProducts(currentStore());
+      const title = [...$('product-list').querySelectorAll('.items__section')].find((el) => el.dataset.section === name);
+      if (!title) return;
+      title.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      title.focus({ preventScroll: true });
+    },
+  }, name, h('span', { class: 'jump__count' }, String(n)))));
+}
+
+/** One-shot entrance for freshly painted content: each tile rises in a beat after the one before it. */
+function playEnter(container, selector) {
+  container.querySelectorAll(selector).forEach((el, i) => {
+    el.style.animationDelay = `${Math.min(i, 10) * 20}ms`;
+    el.classList.add('is-entering');
+  });
+}
+
+const bone = (w, h2, extra = '') => h('span', { class: 'bone', style: `width:${w};height:${h2};${extra}` });
+
+// What shows while a menu loads: placeholders shaped like the real thing (a section title, then tiles).
 function itemSkeletons(n, withThumb) {
-  return h('div', { class: 'items', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('div', {
-    class: `${withThumb ? 'product' : 'addon'} item--skeleton`,
-  },
-  withThumb ? h('span', { class: 'bone bone--thumb' }) : null,
-  h('div', {}, h('span', { class: 'bone', style: 'height:16px;width:55%' }), h('span', { class: 'bone', style: 'height:13px;width:35%;margin-top:8px' })),
-  h('span', { class: 'bone', style: 'height:16px;width:64px;justify-self:end' }))));
+  if (!withThumb) {
+    return h('div', { class: 'items items--wide', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('div', { class: 'addon item--skeleton' },
+      h('div', {}, bone('55%', '16px'), bone('35%', '13px', 'margin-top:8px')),
+      bone('64px', '16px', 'justify-self:end'))));
+  }
+  const tile = () => h('div', { class: 'tile-skel' },
+    h('span', { class: 'bone bone--thumb' }),
+    h('div', { class: 'tile-skel__body' }, bone('70%', '16px'), bone('45%', '13px'),
+      h('div', { class: 'tile-skel__prices' }, bone('86px', '24px', 'border-radius:999px'), bone('86px', '24px', 'border-radius:999px'))),
+    h('div', { class: 'tile-skel__foot' }, bone('96px', '24px', 'border-radius:999px'), bone('58px', '32px', 'border-radius:10px')));
+  return h('div', { 'aria-hidden': 'true' },
+    h('div', { class: 'items__section' }, bone('150px', '22px'), bone('72px', '22px', 'border-radius:999px')),
+    h('div', { class: 'items' }, Array.from({ length: n }, tile)));
 }
 
 function priceBlock(item) {
@@ -1213,8 +1268,8 @@ function renderAddons(store) {
   const blocks = [];
   for (const [group, items] of groups) {
     const total = addons.filter((a) => (a.group || 'Other') === group).length;
-    blocks.push(h('h3', { class: 'list-section' }, group, h('span', { class: 'list-section__count' }, plural(total, 'add-on'))));
-    blocks.push(h('ul', { class: 'items' }, items.map((a) => h('li', { class: 'addon' },
+    blocks.push(h('h3', { class: 'items__section' }, group, h('span', { class: 'items__count' }, plural(total, 'add-on'))));
+    blocks.push(h('ul', { class: 'items items--wide' }, items.map((a) => h('li', { class: 'addon' },
       h('p', { class: 'addon__name' }, a.name),
       h('span', { class: 'price' }, peso(a.price)),
       h('div', { class: 'product__controls' },

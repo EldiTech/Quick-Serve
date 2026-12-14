@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyLogin } from '../lib/owner-login.js';
+import { classifyLogin } from '../js/lib/owner-login.js';
 
 const gate = { username: 'admin', password: 'admin' };
 

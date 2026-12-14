@@ -1,5 +1,5 @@
 // How a store looks in the app: its tile, badge, categories and place in the
-// list. Shared by the store manager (app.js) and the landing page (landing.js),
+// list. Shared by the store manager (manage.js) and the landing page (landing.js),
 // so both draw a store the way lib/stores/store_data.dart does in the app.
 
 // Tile fills. The key is what gets saved in the store's `tile` field.

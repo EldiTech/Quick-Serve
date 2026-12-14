@@ -31,13 +31,13 @@ function loads(page) {
 for (const page of ['index.html', 'signup.html', 'download.html']) {
   test(`${page} never loads firebase-config.js`, () => {
     const files = loads(page);
-    assert.ok(!files.includes('firebase-config.js'), `${page} loads: ${files.join(', ')}`);
+    assert.ok(!files.includes('js/firebase/firebase-config.js'), `${page} loads: ${files.join(', ')}`);
     assert.doesNotMatch(readFileSync(join(root, page), 'utf8'), /firebase-config/);
   });
 }
 
 test('the store manager does load it (the check can see imports)', () => {
-  assert.ok(loads('manage.html').includes('firebase-config.js'));
+  assert.ok(loads('manage.html').includes('js/firebase/firebase-config.js'));
 });
 
 test('the download button links to the app file in the GitHub repository', () => {

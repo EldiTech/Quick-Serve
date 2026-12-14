@@ -6,7 +6,7 @@
   <title>QuickServe · Store manager</title>
   <meta name="theme-color" content="#052965">
   <link rel="icon" href="img/quickserve_mark.png">
-  <!-- Fetch Firebase while the page is still loading, instead of after app.js asks for it. -->
+  <!-- Fetch Firebase while the page is still loading, instead of after manage.js asks for it. -->
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
@@ -16,7 +16,7 @@
   <link rel="preload" href="fonts/Nunito.ttf" as="font" type="font/ttf" crossorigin>
   <!-- Page-change animation opt-in, inline: the browser checks it before styles.css arrives. -->
   <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 <body data-view="boot">
   <a class="skip" href="#main">Skip to content</a>
@@ -72,7 +72,7 @@
     <!-- Starting up -->
     <section class="view view--center" id="view-boot">
       <div class="boot" id="boot-wait" role="status">
-        <span class="spinner spinner--lg" aria-hidden="true"></span>
+        <span class="boot__mark" aria-hidden="true"><img src="img/quickserve_mark.png" alt="" width="46" height="39"></span>
         <p>Opening the store manager…</p>
       </div>
       <div class="state-card" id="boot-problem" hidden>
@@ -185,7 +185,7 @@
       </nav>
 
       <div class="store-layout" id="store-layout">
-        <aside class="store-aside" aria-label="Store details">
+        <section class="store-head" aria-label="Store details">
           <div class="summary" id="store-summary">
             <div class="tile summary__tile" id="store-tile" aria-hidden="true"></div>
             <div class="summary__head">
@@ -209,7 +209,7 @@
               <button class="btn btn--secondary summary__edit" id="store-invite" type="button"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span class="btn__label">Invite owner</span></button>
             </div>
           </div>
-        </aside>
+        </section>
 
         <div class="store-main">
           <div class="store-bar">
@@ -233,6 +233,7 @@
               <label class="select-wrap"><span class="sr-only">Stock</span><select class="input select" id="pf-stock"></select></label>
               <label class="select-wrap"><span class="sr-only">Sort by</span><select class="input select" id="pf-sort"></select></label>
             </div>
+            <nav class="jump" id="products-jump" aria-label="Jump to a section" hidden></nav>
             <div class="results" id="products-results" hidden>
               <p class="results__text" id="products-count" aria-live="polite"></p>
               <button class="link" id="products-clear" type="button" hidden>Clear filters</button>
@@ -632,7 +633,7 @@
 
   <script>
     // If the page can't start (no internet, or Firebase didn't load), say so
-    // instead of showing "Opening…" forever. app.js clears the timer.
+    // instead of showing "Opening…" forever. manage.js clears the timer.
     window.__boot = {
       problem: function (text) {
         var boot = document.getElementById('view-boot');
@@ -647,7 +648,7 @@
     }, 15000);
     document.getElementById('boot-reload').addEventListener('click', function () { location.reload(); });
   </script>
-  <script type="module" src="lib/transitions.js"></script>
-  <script type="module" src="app.js" onerror="window.__boot.problem('The page couldn\'t load Firebase. Check your internet connection, then try again.')"></script>
+  <script type="module" src="js/lib/transitions.js"></script>
+  <script type="module" src="js/manage.js" onerror="window.__boot.problem('The page couldn\'t load Firebase. Check your internet connection, then try again.')"></script>
 </body>
 </html>

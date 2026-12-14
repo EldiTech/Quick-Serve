@@ -4,7 +4,7 @@
 
 @font-face {
   font-family: 'Nunito';
-  src: url('fonts/Nunito.ttf') format('truetype');
+  src: url('../fonts/Nunito.ttf') format('truetype');
   font-weight: 200 1000;
   font-display: swap;
 }
@@ -152,6 +152,10 @@ a { color: var(--royal); }
 }
 
 /* ---------------------------------------------------------------- page frame */
+
+/* The store manager is a work screen, not a reading page: it is allowed more width than the other pages so the
+   menu can run four tiles across on a large monitor. (Only manage.html sets data-view on its body.) */
+body[data-view] { --page: 1400px; }
 
 .main {
   flex: 1; width: 100%; max-width: var(--page); margin: 0 auto;
@@ -467,11 +471,26 @@ input[type='number'].input { font-variant-numeric: tabular-nums; }
 }
 .spinner--lg { width: 36px; height: 36px; border-width: 4px; }
 
-.boot { display: grid; justify-items: center; gap: 16px; color: var(--text-2); font-weight: 700; animation: appear .3s .35s both; }
+.boot { display: grid; justify-items: center; gap: 22px; color: var(--text-2); font-weight: 700; animation: appear .3s .35s both; }
+/* The opening screen: the QuickServe mark on white, breathing slowly inside a ring that turns. */
+.boot__mark { position: relative; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: #fff; }
+.boot__mark img { width: 46px; height: auto; animation: breathe 2s ease-in-out infinite; }
+.boot__mark::before {
+  content: ''; position: absolute; inset: -9px; border-radius: 50%;
+  border: 3px solid var(--sky-light); border-top-color: var(--navy);
+  animation: spin .9s linear infinite;
+}
 
-/* Placeholders while a list loads: they show only if loading takes a moment */
+/* Placeholders while a list loads: they show only if loading takes a moment. Each grey block has a soft
+   light sweeping across it (transform only, so it costs the page nothing). */
 .skeleton { animation: appear .2s .15s both; }
-.bone { display: block; border-radius: 8px; background: var(--paper-deep); animation: pulse 1.4s ease-in-out infinite; }
+.bone, .summary.skeleton .summary__tile, .summary.skeleton .facts dd { position: relative; overflow: hidden; }
+.bone { display: block; border-radius: 8px; background: var(--paper-deep); }
+.bone::after, .summary.skeleton .summary__tile::after, .summary.skeleton .facts dd::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .7), transparent);
+  animation: shimmer 1.3s ease-in-out infinite;
+}
 
 .state-card {
   width: 100%; max-width: 460px; padding: 36px 32px 32px; text-align: center;
@@ -549,12 +568,18 @@ code {
 }
 .crumbs__back:hover { background: var(--sunk); }
 
-.store-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: start; }
-.store-aside { position: sticky; top: 24px; }
+/* The store's details are one band across the top (logo, name, three figures, two actions) and the menu
+   gets the page's whole width below it. Nothing sits in a side column, so there is no empty strip beside it. */
+.store-layout { display: block; }
+.store-head { margin-bottom: 20px; }
 
-.summary { display: grid; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--surface); }
-.summary__tile { width: 100%; aspect-ratio: 4 / 3; --tile-r: 16px; }
-.summary__tile .tile__badge { font-size: 64px; }
+.summary {
+  display: grid; grid-template-columns: 104px minmax(0, 1fr) auto auto; grid-template-areas: 'tile head facts edit' 'note note note note';
+  align-items: center; gap: 0 28px; padding: 20px; border: 1px solid var(--line); border-radius: var(--r-xl); background: var(--surface);
+}
+.summary__tile { grid-area: tile; width: 104px; aspect-ratio: 1; --tile-r: 20px; }
+.summary__tile .tile__badge { font-size: 44px; }
+.summary__head { grid-area: head; }
 .summary__name { font-size: var(--fs-name); font-weight: 900; line-height: 1.2; color: var(--navy); overflow-wrap: anywhere; outline: none; }
 .summary__cats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip {
@@ -565,12 +590,16 @@ code {
 .chip .icon { width: 15px; height: 15px; }
 .chip--plain { background: var(--sunk); color: var(--text-2); }
 
-.facts { display: grid; gap: 2px; padding: 4px 0; }
-.facts__item { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 2px; font-size: var(--fs-small); }
-.facts dt { color: var(--text-2); font-weight: 600; }
-.facts dd { color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
-.summary__actions { display: grid; gap: 8px; }
-.summary__edit { width: 100%; }
+/* Three figures, the number large and its label under it (the label comes first in the markup, so a screen
+   reader still hears "Products, 77"). */
+.facts { grid-area: facts; display: flex; gap: 0; }
+.facts__item { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 4px; padding: 0 28px; }
+.facts__item:first-child { padding-left: 0; }
+.facts__item + .facts__item { border-left: 1px solid var(--line); }
+.facts dt { font-size: var(--fs-small); font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.facts dd { font-size: 28px; font-weight: 900; line-height: 1; color: var(--navy); font-variant-numeric: tabular-nums; }
+.summary__actions { grid-area: edit; display: flex; gap: 8px; }
+.summary__note { grid-area: note; margin-top: 16px; }
 
 /* "Before you order", as the app's store page shows it */
 .note-box {
@@ -601,24 +630,90 @@ code {
 .tabs__count:empty { display: none; }
 .tabs__tab[aria-current='page'] .tabs__count { background: var(--sky-light); color: var(--navy); }
 
-/* Lists of products and add-ons */
-.item-list { container-type: inline-size; }
-.list-section { display: flex; align-items: baseline; gap: 10px; margin: 28px 0 10px; font-size: var(--fs-body); font-weight: 900; color: var(--navy); }
-.list-section:first-child { margin-top: 0; }
-.list-section__count { font-size: var(--fs-tiny); font-weight: 700; color: var(--text-3); }
-.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+/* Motion on the store screens. Quick and quiet: screens fade up a few pixels as they open, the store header
+   fades in once its details arrive, and a freshly loaded page of products rises in with a short stagger.
+   The stagger is added by script only on a first load or a page change, never while you search or flip a
+   stock switch. "backwards" fill means nothing is left running afterwards, so hover effects still work. */
+#view-stores:not([hidden]), #view-store:not([hidden]), #view-login:not([hidden]) { animation: view-in .22s var(--ease) backwards; }
+#panel-products:not([hidden]), #panel-addons:not([hidden]) { animation: appear .18s var(--ease) backwards; }
+.summary:not(.skeleton) :is(.summary__tile, .summary__head, .facts) { animation: appear .22s var(--ease) backwards; }
+.is-entering { animation: rise-in .26s var(--ease) backwards; }
 
+/* The store header while its details load */
+.summary.skeleton .summary__tile { background: var(--paper-deep); }
+.summary.skeleton .summary__cats::before { content: ''; width: 150px; height: 24px; border-radius: 999px; background: var(--paper-deep); }
+.summary.skeleton .facts dd { min-width: 36px; border-radius: 8px; background: var(--paper-deep); color: transparent; }
+
+/* The menu while it loads: a section title and a grid of tiles shaped like the real ones */
+.tile-skel {
+  display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 8px 12px; padding: 12px;
+  border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface);
+}
+.tile-skel .bone--thumb { grid-row: 1 / 3; width: 60px; height: 60px; border-radius: 14px; }
+.tile-skel__body { display: grid; gap: 8px; align-content: start; padding-top: 2px; }
+.tile-skel__prices { display: flex; gap: 6px; margin-top: 2px; }
+.tile-skel__foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* Section links above the product list */
+.jump { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.jump__chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 8px 0 14px;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--navy);
+  font: inherit; font-size: var(--fs-small); font-weight: 800; cursor: pointer;
+  transition: background-color var(--fast), border-color var(--fast), transform var(--fast) var(--ease);
+}
+.jump__chip:hover { background: var(--sky-light); border-color: var(--sky-light); }
+.jump__chip:active { transform: scale(.97); }
+.jump__count {
+  min-width: 22px; padding: 1px 6px; border-radius: 999px; text-align: center;
+  background: rgba(5, 41, 101, .08); color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums;
+}
+.items__section { scroll-margin-top: 76px; outline: none; }
+
+/* Lists of products and add-ons */
+/* Each section is its own grid of tiles: up to four across on a wide desktop, then three, two and one as the
+   window narrows. "auto-fit" drops the empty columns, so a section with two products shares the row between
+   them instead of leaving the right half bare. */
+.items { container-type: inline-size; list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.items--wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.items > * { min-width: 0; }
+
+.items__section { display: flex; align-items: center; gap: 10px; margin: 24px 0 10px; padding: 0 2px; color: var(--navy); }
+.items__section:first-child { margin-top: 0; }
+.items__name { font-size: 19px; font-weight: 900; line-height: 1.2; overflow-wrap: anywhere; }
+.items__count { padding: 2px 10px; border-radius: 999px; background: var(--sky-light); font-size: var(--fs-tiny); font-weight: 800; color: var(--navy); white-space: nowrap; }
+
+/* A product tile: picture beside the name, a line of detail and the price(s), then a strip along the bottom
+   with the stock switch and the buttons. The middle row takes any spare height, so the strips line up across
+   a row of tiles whose names run to different lengths. */
 .product {
-  display: grid; grid-template-columns: 60px minmax(0, 1fr) 150px auto; align-items: center; gap: 16px;
-  padding: 12px 12px 12px 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface);
+  display: grid; grid-template-columns: 60px minmax(0, 1fr); grid-template-rows: auto 1fr auto; column-gap: 12px; row-gap: 6px; align-items: start;
+  padding: 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface);
   transition: background-color var(--base), border-color var(--base);
 }
-.product__body { min-width: 0; }
+.product:hover, .product:focus-within { border-color: var(--line-strong); }
+.product > .thumb { grid-column: 1; grid-row: 1 / 3; }
+.product__body { grid-column: 2; grid-row: 1; min-width: 0; }
 .product__name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-weight: 800; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
-.product__sub { margin-top: 2px; font-size: var(--fs-small); font-weight: 600; color: var(--text-2); overflow-wrap: anywhere; }
-.product__prices { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.product__sub {
+  margin-top: 2px; font-size: var(--fs-small); font-weight: 600; color: var(--text-2); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.product__prices { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 6px; }
 .product__controls { display: flex; align-items: center; gap: 4px; padding-left: 16px; border-left: 1px solid var(--line); }
 .product__controls .switch { margin-right: 10px; }
+.product .product__controls { grid-column: 1 / -1; grid-row: 3; margin-top: 4px; padding: 10px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+.product .product__controls .switch { margin-right: auto; }
+/* A section with a single product would otherwise be one tile stretched across the whole row, so it becomes
+   the single line it used to be: picture, name, price, then the controls. (Two products can't: each gets
+   under 700px, and the name would be squeezed.) */
+@container (min-width: 820px) {
+  .items[data-n='1'] > .product { grid-template-columns: 60px minmax(0, 1fr) auto auto; grid-template-rows: auto; align-items: center; column-gap: 16px; }
+  .items[data-n='1'] > .product > .thumb, .items[data-n='1'] > .product > .product__body { grid-row: 1; }
+  .items[data-n='1'] > .product > .product__prices { grid-column: 3; grid-row: 1; justify-content: flex-end; }
+  .items[data-n='1'] > .product .product__controls { grid-column: 4; grid-row: 1; margin: 0; padding: 0 0 0 16px; border-top: 0; border-left: 1px solid var(--line); }
+  .items[data-n='1'] > .product .product__controls .switch { margin-right: 10px; }
+}
 .product.is-soldout { background: #f8faff; }
 .product.is-soldout .thumb { filter: grayscale(.85); opacity: .6; }
 .product.is-soldout .product__name > span:first-child,
@@ -735,6 +830,10 @@ dialog.modal::backdrop { background: rgba(3, 26, 69, .5); animation: fade-in var
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { opacity: .55; } }
+@keyframes shimmer { to { transform: translateX(100%); } }
+@keyframes breathe { 50% { transform: scale(1.07); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes appear { from { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes modal-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
@@ -758,7 +857,8 @@ html.is-leaving body { opacity: 0; transition: opacity 160ms var(--ease); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; }
-  .spinner, .btn.is-busy::before { animation: spin 1.6s linear infinite !important; }
+  .spinner, .btn.is-busy::before, .boot__mark::before { animation: spin 1.6s linear infinite !important; }
+  .boot__mark img { animation: none !important; }
   .store-card:hover { transform: none; }
 }
 
@@ -768,29 +868,31 @@ html.is-leaving body { opacity: 0; transition: opacity 160ms var(--ease); }
   .store-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+/* The product toolbar (search + three dropdowns) needs about 710px; narrower than that it wrapped and left
+   the last dropdown alone on a second row. Now the search takes a full row and the three dropdowns share the next. */
+@media (max-width: 1199px) and (min-width: 601px) {
+  .toolbar--products .search { flex-basis: 100%; }
+  .toolbar--products .select-wrap { flex: 1 1 0; }
+  .toolbar--products .select { width: 100%; }
+}
+
 /* Tablet: the store's details sit above its menu */
 @media (max-width: 1023px) {
-  .store-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .store-aside { position: static; }
   .summary {
-    grid-template-columns: 112px minmax(0, 1fr) auto;
-    grid-template-areas: 'tile head edit' 'tile facts facts' 'note note note';
-    align-items: center; gap: 4px 20px;
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    grid-template-areas: 'tile head edit' 'facts facts facts' 'note note note';
+    gap: 0 20px; padding: 16px;
   }
-  .summary__tile { grid-area: tile; width: 112px; aspect-ratio: 1; align-self: start; }
-  .summary__tile .tile__badge { font-size: 44px; }
-  .summary__head { grid-area: head; }
-  .summary__actions { grid-area: edit; display: flex; flex-wrap: wrap; justify-content: flex-end; align-self: start; }
-  .summary__edit { width: auto; }
-  .facts { grid-area: facts; display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 0; }
-  .facts__item { gap: 6px; padding: 0; }
-  .summary__note { grid-area: note; margin-top: 12px; }
+  .summary__tile { width: 88px; --tile-r: 18px; }
+  .summary__tile .tile__badge { font-size: 36px; }
+  .facts { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .facts__item { flex-direction: row-reverse; align-items: baseline; gap: 8px; padding: 0 20px 0 0; border-left: 0; }
+  .facts__item + .facts__item { border-left: 0; }
+  .facts dd { font-size: 20px; }
+  .summary__note { margin-top: 14px; }
 }
 
 @media (max-width: 860px) {
-  .product { grid-template-columns: 60px minmax(0, 1fr) auto; row-gap: 12px; }
-  .product__controls { grid-column: 1 / -1; padding: 10px 0 0; border-left: 0; border-top: 1px solid var(--line); }
-  .product__controls .switch { margin-right: auto; }
   .modal__body--split { grid-template-columns: minmax(0, 1fr) 220px; gap: 24px; }
 }
 
@@ -832,20 +934,22 @@ html.is-leaving body { opacity: 0; transition: opacity 160ms var(--ease); }
   .store-card__order { display: none; }
   .cat .icon { width: 15px; height: 15px; }
 
-  .summary { grid-template-columns: 72px minmax(0, 1fr); grid-template-areas: 'tile head' 'facts facts' 'note note' 'edit edit'; gap: 12px 14px; padding: 14px; }
+  .summary { grid-template-columns: 72px minmax(0, 1fr); grid-template-areas: 'tile head' 'facts facts' 'note note' 'edit edit'; gap: 0 14px; padding: 14px; }
   .summary__tile { width: 72px; --tile-r: 14px; }
   .summary__tile .tile__badge { font-size: 30px; }
   .summary__cats { margin-top: 6px; }
-  .facts { gap: 4px 16px; }
-  .summary__note { margin-top: 0; }
-  .summary__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts { flex-wrap: wrap; gap: 4px 0; }
+  .summary__note { margin-top: 12px; }
+  .summary__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
   .summary__edit { width: 100%; }
 
   .store-bar { margin-bottom: 16px; }
+  .jump { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scrollbar-width: none; }
+  .jump__chip { flex: none; }
   .tabs__tab { padding: 0 12px; }
   .hide-sm { display: none; }
 
-  .product { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; padding: 12px; }
+  .product { grid-template-columns: 56px minmax(0, 1fr); padding: 12px; }
   .product .thumb { width: 56px; height: 56px; }
   .product__prices .price-chip { padding: 2px 8px; }
   .addon { grid-template-columns: minmax(0, 1fr) auto; padding: 12px 12px 12px 16px; row-gap: 8px; }

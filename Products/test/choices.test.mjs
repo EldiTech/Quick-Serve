@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   sizeGroup, choiceGroupsOf, buildChoiceGroup, withGroups, hoursToMap, hoursRows,
   copyGroupsToSection, formGroup, pricingOf,
-} from '../lib/choices.js';
+} from '../js/lib/choices.js';
 
 const wings = [
   { name: '10 pcs · 2–3 flavors', price: 350 },

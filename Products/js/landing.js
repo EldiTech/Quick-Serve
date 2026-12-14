@@ -1,6 +1,6 @@
 // The landing page: the stores, live from the app's database and drawn the way
 // the app draws them. Loads only firebase-public.js, never the owner login.
-import { firebaseConfig, databaseId } from './firebase-public.js';
+import { firebaseConfig, databaseId } from './firebase/firebase-public.js';
 import { setUpBar, setUpReveals } from './lib/page-motion.js';
 import { badge, categoryKinds, categoryLabel, menuOrder, tileColors, validImage } from './lib/stores.js';
 

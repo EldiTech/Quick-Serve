@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   badge, validImage, categoryLabel, categoryKinds, tileColors, menuOrder,
-} from '../lib/stores.js';
+} from '../js/lib/stores.js';
 
 test('badge: a trailing number, else the first letter, else ?', () => {
   assert.equal(badge('Store 12'), '12');

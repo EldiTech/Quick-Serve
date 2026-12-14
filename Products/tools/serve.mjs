@@ -1,4 +1,4 @@
-// Tiny local web server for this folder. Run: node serve.mjs
+// Tiny local web server for the site (the folder above this one). Run: node tools/serve.mjs
 // It listens on 127.0.0.1 only, so nothing outside this computer can reach it.
 //
 // Addresses: /         the landing page (index.html)
@@ -11,7 +11,7 @@ import { stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('.', import.meta.url));
+const root = fileURLToPath(new URL('..', import.meta.url));
 const port = Number(process.env.PORT) || 5173;
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -24,8 +24,8 @@ const types = {
   '.json': 'application/json; charset=utf-8',
   '.apk': 'application/vnd.android.package-archive',
 };
-// Never served: the server itself, notes, and the tests.
-const hidden = new Set(['serve.mjs', 'publish-apk.mjs', 'README.md', 'start.cmd', 'test']);
+// Never served: the dev tools, notes, and the tests.
+const hidden = new Set(['tools', 'README.md', 'test']);
 
 const isFile = (file) => stat(file).then((s) => s.isFile(), () => false);
 

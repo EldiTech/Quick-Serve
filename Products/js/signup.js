@@ -5,7 +5,7 @@
 //
 // It runs its own Firebase instance that keeps the new account in memory only,
 // so a store manager signed in on another tab stays signed in.
-import { firebaseConfig, databaseId } from './firebase-public.js';
+import { firebaseConfig, databaseId } from './firebase/firebase-public.js';
 import { validateName, validateEmail, validatePhone, validateNewPassword } from './lib/validate.js';
 import { accountMessage } from './lib/account-errors.js';
 

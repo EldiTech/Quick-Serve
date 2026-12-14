@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateName, validateEmail, validatePhone, validateNewPassword, MIN_PASSWORD } from '../lib/validate.js';
+import { validateName, validateEmail, validatePhone, validateNewPassword, MIN_PASSWORD } from '../js/lib/validate.js';
 
 test('a name is needed, up to 60 characters', () => {
   assert.equal(validateName(''), 'Enter your name.');

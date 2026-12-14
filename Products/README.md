@@ -11,7 +11,7 @@ Four pages, served from this folder. They run on this computer only: the server 
 
 ## Run it
 
-Double-click `start.cmd` (or run `node serve.mjs`). It opens the landing page. The store manager is one click away (**Owner sign in**) or at http://localhost:5173/manage.
+Double-click `tools/start.cmd` (or run `node tools/serve.mjs` from this folder). It opens the landing page. The store manager is one click away (**Owner sign in**) or at http://localhost:5173/manage.
 
 Owner sign-in: username `admin`, password `admin`.
 
@@ -22,7 +22,7 @@ Owner sign-in: username `admin`, password `admin`.
 To put a new build there:
 
 1. `flutter build apk --release` (from the project folder)
-2. `node publish-apk.mjs` (from this folder)
+2. `node tools/publish-apk.mjs` (from this folder)
 
 The script copies the build, reads the version from `pubspec.yaml` and writes `app.json`. The `.apk` (about 60 MB) and `app.json` are both committed, because the download button points at the committed file.
 
@@ -30,7 +30,7 @@ Notes: the release build is currently signed with the debug key (`android/app/bu
 
 ## Putting it online
 
-The public pages (landing, sign-up, download) are on Firebase Hosting: https://quick-serve-7ec9c.web.app. `firebase.json` lists what is left out: **the store manager (`manage.html`, `app.js`) and `firebase-config.js` never go online**, because that file holds the owner login. So "Owner sign in" works only on this computer, and on the live site `/manage` is a 404. Run the store manager here with `start.cmd`.
+The public pages (landing, sign-up, download) are on Firebase Hosting: https://quick-serve-7ec9c.web.app. `firebase.json` lists what is left out: **the store manager (`manage.html`, `js/manage.js`), `js/firebase/firebase-config.js` and the `tools/` and `test/` folders never go online**, because that config file holds the owner login. So "Owner sign in" works only on this computer, and on the live site `/manage` is a 404. Run the store manager here with `tools/start.cmd`.
 
 To redeploy: `npx firebase-tools deploy --only hosting` from the project folder (sign in first with `firebase login`).
 
@@ -46,10 +46,10 @@ To redeploy: `npx firebase-tools deploy --only hosting` from the project folder 
 
 ## How sign-in works
 
-- `admin` / `admin` is only a gate on the page (see `firebase-config.js`). Firebase itself needs passwords of 6+ characters, so behind the gate the page signs in to Firebase as `admin@quickserve.local`, using a long random password stored in `firebase-config.js`.
+- `admin` / `admin` is only a gate on the page (see `js/firebase/firebase-config.js`). Firebase itself needs passwords of 6+ characters, so behind the gate the page signs in to Firebase as `admin@quickserve.local`, using a long random password stored in that file.
 - Owners who have their own Firebase account sign in with their email and password instead.
 - That Firebase user is listed in `admins`, which is what lets it write stores. To revoke access, delete its document there (or the user in Firebase Auth).
-- `firebase-config.js` holds the owner login. The landing and sign-up pages never load it: they use `firebase-public.js`, the project's public web settings (a test checks this). The store manager does load it, so anyone who can open `/manage` can download it. That is fine while the server only answers on this computer. **Before putting these pages online, change that password and move the login off the page.**
+- `js/firebase/firebase-config.js` holds the owner login. The public pages never load it: they use `js/firebase/firebase-public.js`, the project's public web settings (a test checks this). The store manager does load it, so anyone who can open `/manage` can download it. That is fine while the server only answers on this computer. **Before putting these pages online, change that password and move the login off the page.**
 
 ## Using the store manager
 
@@ -65,22 +65,33 @@ To redeploy: `npx firebase-tools deploy --only hosting` from the project folder 
 - `pickupNote` (optional, up to 200 characters) holds the store's terms, such as reservations and refunds. The app shows it at the top of the store page under "Before you order". Fill it in with the "Terms before ordering" box, or leave the box empty to remove it.
 - Where to find the store, set in the store form, all optional: `address` (up to 200 characters; tapping it in the app opens directions), `phone` (up to 24 characters; the app shows a **Call** button) and `geo` (`{lat, lng}`, the map pin). For the pin, copy the numbers from Google Maps (right-click the place, then click the numbers at the top) and paste them as `latitude, longitude`, e.g. `14.5995, 120.9842`. A pin outside the Philippines is refused. With a pin, directions go to that exact spot; without one, the app searches for the address. Empty a box to remove it.
 - Pickup, set in the store form: `hours` (`{mon: {open: '08:00', close: '21:00'}, …}`, Philippine time; a missing day is closed), `prepMinutes` (usual prep time, 1–240, the app assumes 15) and `leadDays` (order at least this many days ahead, 0–30). The app's checkout only offers times inside the hours, and **a store with no hours can't take orders in the app**.
-- A product's `optionGroups`: `Size` (any number of sizes; each price is the full price), then up to 7 choice groups such as Sugar or Ice (`{name, min, max, options: [{name, price, default?}]}`; prices are extras). A group is one of: customer must pick one, pick one (optional), pick up to N, or pick at least one, up to N. A product with a single size opens as One price, at that size's price. "Copy these choice groups to every product in …" gives the other products in that section the same groups (the one being edited gets them when you save it) and keeps each product's own sizes. The rules come from `lib/choices.js`.
+- A product's `optionGroups`: `Size` (any number of sizes; each price is the full price), then up to 7 choice groups such as Sugar or Ice (`{name, min, max, options: [{name, price, default?}]}`; prices are extras). A group is one of: customer must pick one, pick one (optional), pick up to N, or pick at least one, up to N. A product with a single size opens as One price, at that size's price. "Copy these choice groups to every product in …" gives the other products in that section the same groups (the one being edited gets them when you save it) and keeps each product's own sizes. The rules come from `js/lib/choices.js`.
 - `firestore.rules` (one folder up) lets only admins write stores. Anyone may read them.
 - An invite is `invites/{code}`: `{storeId, createdBy, createdAt, expiresAt, usedBy: null}`. Codes are 8 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no I, O, 0 or 1). When the owner types it, the app marks it used and adds `members/{storeId}_{uid}`, in one step. Only admins can make invites.
 - Moving between the three pages animates: the bar and the QuickServe mark stay put while the page underneath fades and settles. On the landing page, parts rise in as they come into view. With "reduce motion" turned on in the system settings, nothing moves. Without JavaScript every part of the landing page still shows.
 
 ## Files
 
-- `index.html`, `landing.css`, `landing.js`: the landing page.
-- `download.html`, `download.css`, `download.js`: the download page. `publish-apk.mjs` puts a new build on it; `downloads/` holds the app file and `app.json`.
-- `signup.html`, `signup.js`: the sign-up page.
-- `manage.html`, `app.js`: the store manager. `styles.css` is shared by all three pages.
-- `lib/`: shared pieces. `stores.js` (how the app draws a store), `choices.js` (sizes, choice groups and pickup hours), `details.js` (the map pin and invite codes), `owner-login.js`, `account-errors.js` (Firebase errors in plain words), `validate.js` (the sign-up checks, same as the app's), `transitions.js` (page hand-offs), `page-motion.js` (the rise-in and top-bar shadow the landing and download pages share), `download-info.js` (how the download page words the file's details).
-- `firebase-public.js`: public web settings, used by every page. `firebase-config.js`: adds the owner login, used by the store manager only.
-- `serve.mjs`: the local server. `/signup` serves `signup.html`, `/download` serves `download.html`, the app file is sent as a download, an address ending in `/` redirects to the same address without it, and its own files, this README and the tests are not served.
+The four pages sit at the top because their addresses come from their file names (`/signup` is `signup.html`). Everything else is grouped by what it is:
+
+```
+Products/
+  index.html  download.html  signup.html  manage.html   the four pages
+  css/        styles.css (shared by all pages), landing.css, download.css
+  js/         landing.js, download.js, signup.js, manage.js (the store manager)
+    lib/        shared pieces, below
+    firebase/   firebase-public.js, firebase-config.js, firebase-config.example.js
+  img/  fonts/  downloads/                              pictures, the Nunito font, the app file
+  tools/      serve.mjs, publish-apk.mjs, start.cmd     run on this computer; never put online
+  test/                                                 run: node --test "test/*.test.mjs"
+```
+
+- Each page loads its own `js/<page>.js` and `css/styles.css`; the landing and download pages also load `css/landing.css`, and the download page `css/download.css`.
+- `js/lib/`: shared pieces. `stores.js` (how the app draws a store), `choices.js` (sizes, choice groups and pickup hours), `details.js` (the map pin and invite codes), `owner-login.js`, `account-errors.js` (Firebase errors in plain words), `validate.js` (the sign-up checks, same as the app's), `transitions.js` (page hand-offs), `page-motion.js` (the rise-in and top-bar shadow the landing and download pages share), `download-info.js` (how the download page words the file's details).
+- `js/firebase/firebase-public.js`: public web settings, used by every page. `firebase-config.js`: adds the owner login, used by the store manager only (it is not in git; copy `firebase-config.example.js` to make it).
+- `tools/serve.mjs`: the local server. `/signup` serves `signup.html`, `/download` serves `download.html`, the app file is sent as a download, an address ending in `/` redirects to the same address without it, and the tools, this README and the tests are not served.
+- `tools/publish-apk.mjs`: puts a new build on the download page; `downloads/` holds the app file and `app.json`.
 - `img/menu/`: the drink photos the landing page shows (from Drip & Co's menu).
-- `test/`: run `node --test "test/*.test.mjs"` from this folder.
 
 ## Earlier versions
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accountMessage } from '../lib/account-errors.js';
+import { accountMessage } from '../js/lib/account-errors.js';
 
 test('wrong email or password at sign-in: one message, never says which', () => {
   for (const code of ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found',

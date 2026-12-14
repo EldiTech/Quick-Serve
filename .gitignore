@@ -55,8 +55,8 @@ app.*.map.json
 node_modules/
 .superpowers/
 
-# The store manager's real owner login: never commit it (see firebase-config.example.js)
-Products/firebase-config.js
+# The store manager's real owner login: never commit it (see Products/js/firebase/firebase-config.example.js)
+Products/js/firebase/firebase-config.js
 
 
 # Firebase service-account keys (full admin access to the project): never commit

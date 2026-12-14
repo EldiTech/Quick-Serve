@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDate, formatSize, groupHash, readInfo } from '../lib/download-info.js';
+import { formatDate, formatSize, groupHash, readInfo } from '../js/lib/download-info.js';
 
 test('sizes are whole megabytes, kilobytes when tiny, nothing when unknown', () => {
   assert.equal(formatSize(62895763), '60 MB');
