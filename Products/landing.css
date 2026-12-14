@@ -249,6 +249,8 @@ html:not(.js) .store-list { display: none; }
 .cta { padding: clamp(88px, 10vw, 136px) 0; background: var(--bun); color: var(--navy); }
 .cta__inner { display: grid; justify-items: center; text-align: center; }
 .cta__title { font-size: clamp(36px, 5vw, 68px); }
+.cta__alt { margin-top: 22px; font-size: 16px; font-weight: 700; }
+.cta__alt a { color: var(--navy); font-weight: 900; text-underline-offset: 3px; }
 .cta__lead { margin: 18px 0 36px; max-width: 32em; font-size: clamp(18px, 1.45vw, 21px); line-height: 1.5; font-weight: 600; }
 
 /* ---------------------------------------------------------------- footer */
@@ -297,6 +299,10 @@ html:not(.js) .store-list { display: none; }
   .store-item .tile { --tile-r: 13px; }
   .store-item__name { font-size: 16px; }
   .store-item__cat { font-size: 13px; }
+}
+
+@media (max-width: 440px) {
+  .topbar__owner { display: none; } /* still in the footer; keeps the bar to one row */
 }
 
 @media (max-width: 600px) {

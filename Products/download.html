@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Download the app · QuickServe</title>
+  <meta name="description" content="Download the QuickServe app for Android, install it in three steps, and order ahead from local food and drink stores.">
+  <meta name="theme-color" content="#052965">
+  <link rel="icon" href="img/quickserve_mark.png">
+  <script>
+    // Scripts run: parts of the page may wait to animate in (see landing.css).
+    document.documentElement.classList.add('js');
+  </script>
+  <link rel="preload" href="fonts/Nunito.ttf" as="font" type="font/ttf" crossorigin>
+  <!-- Page-change animation opt-in, inline: the browser checks it before styles.css arrives. -->
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="landing.css">
+  <link rel="stylesheet" href="download.css">
+</head>
+<body class="site">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- Icons: 24px grid, 1.9 stroke, round ends (same set as the rest of the site) -->
+  <svg width="0" height="0" class="sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10.5"/><path d="M7 10l5 5 5-5"/><path d="M5 19.5h14"/></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h13.5"/><path d="M13 6.5 18.5 12 13 17.5"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.2"/><path d="M12 7.8h.01"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="brand" href="/" aria-label="QuickServe home">
+        <span class="brand__mark"><img src="img/quickserve_mark.png" alt="" width="26" height="22"></span>
+        <span class="brand__name">QuickServe</span>
+      </a>
+      <nav class="topnav" aria-label="Sections">
+        <a class="topnav__link" href="/#how">How it works</a>
+        <a class="topnav__link" href="/#stores">Stores</a>
+        <a class="topnav__link" href="/#owners">For store owners</a>
+        <a class="topnav__link" href="/download" aria-current="page">Get the app</a>
+      </nav>
+      <div class="topbar__actions">
+        <a class="btn btn--on-dark btn--sm topbar__signup" href="/signup">Create account</a>
+        <a class="btn btn--light btn--sm" href="/manage">Owner sign in</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+
+    <!-- First screen: the download -->
+    <section class="hero dl-hero" aria-labelledby="dl-title">
+      <div class="wrap hero__inner">
+        <div class="hero__copy">
+          <p class="dl-eyebrow" data-enter="1">QuickServe for Android</p>
+          <h1 class="hero__title dl-title" id="dl-title">
+            <span class="hero__line" data-enter="2">Get QuickServe</span>
+            <span class="hero__line" data-enter="3">on your phone.</span>
+          </h1>
+          <p class="hero__lead" data-enter="4">Download the app, log in, and order ahead from local food and drink stores. Pay with GCash, then pick up when it's ready.</p>
+
+          <div class="dl-get" data-enter="5">
+            <!-- Works without scripts: the button is a plain link to the file. -->
+            <a class="btn btn--accent btn--lg" id="dl-button" href="downloads/QuickServe.apk" download>
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              <span class="btn__label">Download for Android</span>
+            </a>
+            <p class="dl-meta" id="dl-meta" hidden></p>
+            <p class="dl-status" id="dl-status" role="status" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+              <span>The app file isn't available right now. Please check back soon.</span>
+            </p>
+            <p class="dl-device" id="dl-device" hidden></p>
+            <p class="dl-alt">No account yet? <a href="/signup">Create one here</a>, then log in to the app with the same email.</p>
+          </div>
+        </div>
+
+        <div class="hero__visual dl-visual" data-enter="5">
+          <div class="dl-card">
+            <div class="dl-card__icon" aria-hidden="true"><img src="img/quickserve_mark.png" alt="" width="60" height="50"></div>
+            <p class="dl-card__name">QuickServe</p>
+            <p class="dl-card__tag">Order ahead from local stores</p>
+            <dl class="dl-facts">
+              <div class="dl-fact" id="fact-version" hidden><dt>Version</dt><dd></dd></div>
+              <div class="dl-fact" id="fact-size" hidden><dt>Size</dt><dd></dd></div>
+              <div class="dl-fact" id="fact-date" hidden><dt>Updated</dt><dd></dd></div>
+              <div class="dl-fact"><dt>Works on</dt><dd id="fact-android">Android 7.0 or newer</dd></div>
+              <div class="dl-fact"><dt>Price</dt><dd>Free</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Installing it -->
+    <section class="install" id="install" aria-labelledby="install-title">
+      <div class="wrap">
+        <header class="section-head" data-reveal>
+          <h2 class="section-title" id="install-title">Install it in three steps</h2>
+          <p class="section-lead">It takes about a minute. Do this on the phone you'll order from.</p>
+        </header>
+        <ol class="dl-steps">
+          <li class="dl-step" data-reveal>
+            <span class="dl-step__num" aria-hidden="true">1</span>
+            <h3 class="dl-step__title">Download the file</h3>
+            <p class="dl-step__text">Tap <b>Download for Android</b> above. If your browser says this type of file can be harmful, choose <b>Download anyway</b>.</p>
+          </li>
+          <li class="dl-step" data-reveal>
+            <span class="dl-step__num" aria-hidden="true">2</span>
+            <h3 class="dl-step__title">Open it and allow the install</h3>
+            <p class="dl-step__text">Open the file when it finishes. If Android asks, switch on <b>Allow from this source</b>, go back, and tap <b>Install</b>.</p>
+          </li>
+          <li class="dl-step" data-reveal>
+            <span class="dl-step__num" aria-hidden="true">3</span>
+            <h3 class="dl-step__title">Log in and order</h3>
+            <p class="dl-step__text">Open QuickServe and log in with your account email. No account yet? <a href="/signup">Create one</a> first.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Questions people have before installing -->
+    <section class="know" aria-labelledby="know-title">
+      <div class="wrap know__inner">
+        <header class="section-head" data-reveal>
+          <h2 class="section-title" id="know-title">Good to know</h2>
+        </header>
+        <dl class="perks know__list" data-reveal>
+          <div class="perk"><dt>Why does Android ask for permission?</dt><dd>You're installing the app straight from this page, not from an app store, so Android checks with you first. That's normal for apps installed this way.</dd></div>
+          <div class="perk"><dt>Is there an iPhone version?</dt><dd>Not yet. The app is for Android phones for now. You can still create your account here.</dd></div>
+          <div class="perk"><dt>Will I lose anything if I reinstall?</dt><dd>No. Your account and orders are kept online, so they're there when you log in again.</dd></div>
+          <div class="perk"><dt>Trouble installing?</dt><dd>Check that your phone runs Android 7.0 or newer and has some free space, then try the download again.</dd></div>
+        </dl>
+
+        <details class="verify" id="verify" data-reveal hidden>
+          <summary><span>Check that the file is intact</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <div class="verify__body">
+            <p>Optional. Every file has a fingerprint (a SHA-256 checksum). If yours gives the same one, the download wasn't damaged on the way.</p>
+            <p class="verify__label">The fingerprint of this file</p>
+            <p class="verify__hash"><code id="verify-hash"></code></p>
+            <p class="verify__label">To get yours on a Windows computer</p>
+            <p class="verify__how"><code>certutil -hashfile QuickServe.apk SHA256</code></p>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer__top">
+        <div class="footer__about">
+          <a class="brand" href="/" aria-label="QuickServe home">
+            <span class="brand__mark"><img src="img/quickserve_mark.png" alt="" width="26" height="22"></span>
+            <span class="brand__name">QuickServe</span>
+          </a>
+          <p class="footer__line">Pre-ordering for local food and drink stores.</p>
+        </div>
+        <nav class="footer__nav" aria-label="Footer">
+          <a href="/#how">How it works</a>
+          <a href="/#stores">Stores</a>
+          <a href="/#owners">For store owners</a>
+          <a href="/download" aria-current="page">Get the app</a>
+          <a href="/signup">Create account</a>
+          <a href="/manage">Owner sign in</a>
+        </nav>
+      </div>
+      <div class="footer__mark" aria-hidden="true"><p class="footer__word">QuickServe</p></div>
+      <p class="footer__legal">© 2026 QuickServe</p>
+    </div>
+  </footer>
+
+  <script type="module" src="lib/transitions.js"></script>
+  <script type="module" src="download.js"></script>
+</body>
+</html>

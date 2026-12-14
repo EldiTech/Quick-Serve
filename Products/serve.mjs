@@ -3,9 +3,11 @@
 //
 // Addresses: /         the landing page (index.html)
 //            /signup   creating a customer account (signup.html)
+//            /download the app's download page (download.html); the file is downloads/QuickServe.apk
 //            /manage   the store manager, for store owners (manage.html)
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,9 +21,11 @@ const types = {
   '.jpg': 'image/jpeg',
   '.ttf': 'font/ttf',
   '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8',
+  '.apk': 'application/vnd.android.package-archive',
 };
 // Never served: the server itself, notes, and the tests.
-const hidden = new Set(['serve.mjs', 'README.md', 'start.cmd', 'test']);
+const hidden = new Set(['serve.mjs', 'publish-apk.mjs', 'README.md', 'start.cmd', 'test']);
 
 const isFile = (file) => stat(file).then((s) => s.isFile(), () => false);
 
@@ -44,12 +48,19 @@ createServer(async (req, res) => {
     }
     // Clean addresses: /signup serves signup.html.
     if (!extname(file) && await isFile(file + '.html')) file += '.html';
-    const body = await readFile(file);
+    const info = await stat(file);
+    if (!info.isFile()) throw new Error('not a file');
+    const ext = extname(file);
     res.writeHead(200, {
-      'Content-Type': types[extname(file)] ?? 'application/octet-stream',
+      'Content-Type': types[ext] ?? 'application/octet-stream',
+      'Content-Length': info.size,
       'Cache-Control': 'no-store',
+      // The app is saved to the phone, not opened in the browser.
+      ...(ext === '.apk' && { 'Content-Disposition': 'attachment; filename="QuickServe.apk"' }),
     });
-    res.end(body);
+    if (req.method === 'HEAD') { res.end(); return; }
+    // Streamed: the app is about 60 MB, too big to read into memory for every download.
+    createReadStream(file).on('error', () => res.destroy()).pipe(res);
   } catch {
     res.writeHead(404).end('Not found');
   }

@@ -2,6 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { existsSync, statSync } from 'node:fs';
 import { get as httpGet } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
@@ -88,4 +89,36 @@ test('menu photos are served as JPEG', async () => {
 test('unknown addresses are 404', async () => {
   assert.equal((await get('/nope')).status, 404);
   assert.equal((await get('/img')).status, 404);
+});
+
+test('/download is the download page', async () => {
+  const res = await get('/download');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /text\/html/);
+  assert.match(await res.text(), /id="dl-button"/);
+});
+
+test('/download/ redirects to /download', async () => {
+  const res = await get('/download/');
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get('location'), '/download');
+});
+
+test('the app file is saved, not opened, and has its size announced (skipped when not built here)', async (t) => {
+  const file = fileURLToPath(new URL('../downloads/QuickServe.apk', import.meta.url));
+  if (!existsSync(file)) return t.skip('downloads/QuickServe.apk is not here: run node publish-apk.mjs');
+  const res = await fetch(base + '/downloads/QuickServe.apk', { method: 'HEAD' });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'application/vnd.android.package-archive');
+  assert.match(res.headers.get('content-disposition'), /^attachment; filename="QuickServe\.apk"$/);
+  assert.equal(Number(res.headers.get('content-length')), statSync(file).size);
+});
+
+test('a folder is not served as a file', async () => {
+  assert.equal((await get('/downloads')).status, 404);
+  assert.equal((await get('/img')).status, 404);
+});
+
+test('the publishing script is not served', async () => {
+  assert.equal((await get('/publish-apk.mjs')).status, 404);
 });

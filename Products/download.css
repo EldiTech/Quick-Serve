@@ -1,0 +1,96 @@
+/* QuickServe download page. Builds on styles.css and landing.css (top bar, hero,
+   buttons, section titles, footer); this file adds only what is new here. */
+
+/* ---------------------------------------------------------------- first screen */
+
+.dl-hero .hero__inner { align-items: center; padding-top: 56px; padding-bottom: 88px; }
+.dl-eyebrow {
+  display: inline-block; margin-bottom: 22px; padding: 6px 14px; border-radius: 999px;
+  background: rgba(255, 255, 255, .1); color: var(--sky); font-size: 14px; font-weight: 800; letter-spacing: .02em;
+}
+.dl-title { font-size: clamp(42px, 5.8vw, 84px); }
+
+.dl-get { display: grid; justify-items: start; gap: 14px; margin-top: 40px; }
+.dl-meta { font-size: 15px; font-weight: 700; color: #c9d8f3; font-variant-numeric: tabular-nums; }
+.dl-device { max-width: 32em; font-size: 15px; line-height: 1.5; color: #c9d8f3; }
+.dl-alt { margin-top: 10px; max-width: 32em; font-size: 15px; line-height: 1.5; color: #c9d8f3; }
+.dl-alt a { color: #fff; font-weight: 800; text-underline-offset: 3px; }
+.dl-status {
+  display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: var(--r-lg);
+  background: var(--warn-bg); color: var(--warn); font-weight: 700;
+}
+.dl-status .icon { flex: none; width: 20px; height: 20px; }
+
+/* The card: what you are getting */
+.dl-card {
+  width: min(100%, 360px); padding: 32px 28px 22px; border-radius: 32px;
+  background: var(--surface); color: var(--ink);
+  box-shadow: 0 40px 80px rgba(0, 6, 20, .45);
+}
+.dl-card__icon { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 28px; background: var(--sky-light); }
+.dl-card__icon img { width: 60px; height: auto; }
+.dl-card__name { margin-top: 20px; font-size: 30px; font-weight: 900; line-height: 1.1; letter-spacing: -.01em; color: var(--navy); }
+.dl-card__tag { margin-top: 4px; font-weight: 600; color: var(--text-2); }
+.dl-facts { margin: 24px 0 0; }
+.dl-fact { display: flex; justify-content: space-between; gap: 16px; padding: 13px 0; box-shadow: 0 -1.5px 0 var(--line); }
+.dl-fact dt { color: var(--text-2); font-weight: 700; }
+.dl-fact dd { margin: 0; text-align: right; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- install steps */
+
+.install { padding: clamp(80px, 9vw, 128px) 0; background: var(--bg); }
+.dl-steps { list-style: none; margin: 56px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.dl-step { min-width: 0; padding: 32px 28px 36px; border-radius: var(--r-xl); background: var(--surface); }
+.dl-step__num {
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
+  background: var(--navy); color: #fff; font-size: 22px; font-weight: 900;
+}
+.dl-step__title { margin-top: 24px; font-size: 22px; font-weight: 900; line-height: 1.2; color: var(--navy); }
+.dl-step__text { margin-top: 8px; font-size: 16px; line-height: 1.6; color: var(--text-2); }
+.dl-step__text b { color: var(--ink); font-weight: 800; }
+.dl-step__text a { font-weight: 800; }
+
+/* ---------------------------------------------------------------- good to know */
+
+.know { padding: clamp(80px, 9vw, 128px) 0; background: var(--sky-light); }
+.know__list { margin-top: 48px; gap: 36px 56px; }
+.know__list .perk dt { font-size: 19px; }
+
+.verify { margin-top: 56px; max-width: 760px; border-radius: var(--r-xl); background: var(--surface); }
+.verify summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px;
+  border-radius: var(--r-xl); cursor: pointer; list-style: none; font-size: 18px; font-weight: 900; color: var(--navy);
+}
+.verify summary::-webkit-details-marker { display: none; }
+.verify summary .icon { width: 22px; height: 22px; stroke-width: 2.4; transition: transform var(--base) var(--ease); }
+.verify[open] summary .icon { transform: rotate(180deg); }
+.verify__body { display: grid; gap: 8px; padding: 0 24px 26px; color: var(--text-2); line-height: 1.55; }
+.verify__label { margin-top: 12px; font-size: 14px; font-weight: 800; color: var(--text-3); }
+.verify code {
+  display: block; padding: 12px 14px; border-radius: var(--r-md); background: var(--sunk);
+  font: 600 14px/1.6 ui-monospace, 'Cascadia Mono', Consolas, monospace; color: var(--ink);
+  overflow-wrap: anywhere; user-select: all;
+}
+
+.topnav__link[aria-current='page'], .footer__nav a[aria-current='page'] { color: #fff; }
+.topnav__link[aria-current='page'] { background: rgba(255, 255, 255, .12); }
+
+/* ---------------------------------------------------------------- smaller screens */
+
+@media (max-width: 899px) {
+  .dl-hero .hero__inner { padding-bottom: 64px; gap: 48px; }
+  .dl-hero .hero__visual { height: auto; overflow: visible; }
+  .dl-steps { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 40px; }
+}
+
+@media (max-width: 600px) {
+  .dl-get { justify-items: stretch; }
+  .dl-get .btn { width: 100%; }
+  .dl-meta, .dl-alt, .dl-device { text-align: center; }
+  .know__list { gap: 28px; }
+  .know__list.perks { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verify summary .icon { transition: none; }
+}

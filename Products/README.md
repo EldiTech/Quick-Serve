@@ -1,11 +1,12 @@
 # QuickServe website and store manager
 
-Three pages, served from this folder. They run on this computer only: the server answers on 127.0.0.1, so nothing outside this computer can reach them.
+Four pages, served from this folder. They run on this computer only: the server answers on 127.0.0.1, so nothing outside this computer can reach them.
 
 | Address | What it is | For |
 |---|---|---|
 | http://localhost:5173/ | The landing page: what QuickServe is, how ordering works, the stores (live from the app), and a section for store owners. | Everyone |
 | http://localhost:5173/signup | Create an account: the same customer account the app makes. | Customers |
+| http://localhost:5173/download | The app's download page: the Android app file, how to install it, and answers to common questions. | Customers |
 | http://localhost:5173/manage | The store manager: stores, menus and add-ons. | Store owners only |
 
 ## Run it
@@ -13,6 +14,19 @@ Three pages, served from this folder. They run on this computer only: the server
 Double-click `start.cmd` (or run `node serve.mjs`). It opens the landing page. The store manager is one click away (**Owner sign in**) or at http://localhost:5173/manage.
 
 Owner sign-in: username `admin`, password `admin`.
+
+## The app download
+
+`/download` offers the Android app as a file, `downloads/QuickServe.apk`, with its version, size, date and checksum read from `downloads/app.json`. If the file is missing the button is replaced by a short "not available right now" note.
+
+To put a new build there:
+
+1. `flutter build apk --release` (from the project folder)
+2. `node publish-apk.mjs` (from this folder)
+
+The script copies the build, reads the version from `pubspec.yaml` and writes `app.json`. The `.apk` itself (about 60 MB) is not committed to git (see `.gitignore`), so each computer that serves the site needs step 2 once; `app.json` is committed.
+
+Notes: the release build is currently signed with the debug key (`android/app/build.gradle.kts`), which is fine for people installing from this page but not for the Play Store. And phones can't reach this local server (it answers on 127.0.0.1 only): to let people download the app, the site has to be put online.
 
 ## Accounts
 
@@ -51,11 +65,12 @@ Owner sign-in: username `admin`, password `admin`.
 ## Files
 
 - `index.html`, `landing.css`, `landing.js`: the landing page.
+- `download.html`, `download.css`, `download.js`: the download page. `publish-apk.mjs` puts a new build on it; `downloads/` holds the app file and `app.json`.
 - `signup.html`, `signup.js`: the sign-up page.
 - `manage.html`, `app.js`: the store manager. `styles.css` is shared by all three pages.
-- `lib/`: shared pieces. `stores.js` (how the app draws a store), `choices.js` (sizes, choice groups and pickup hours), `details.js` (the map pin and invite codes), `owner-login.js`, `account-errors.js` (Firebase errors in plain words), `validate.js` (the sign-up checks, same as the app's), `transitions.js` (page hand-offs).
+- `lib/`: shared pieces. `stores.js` (how the app draws a store), `choices.js` (sizes, choice groups and pickup hours), `details.js` (the map pin and invite codes), `owner-login.js`, `account-errors.js` (Firebase errors in plain words), `validate.js` (the sign-up checks, same as the app's), `transitions.js` (page hand-offs), `page-motion.js` (the rise-in and top-bar shadow the landing and download pages share), `download-info.js` (how the download page words the file's details).
 - `firebase-public.js`: public web settings, used by every page. `firebase-config.js`: adds the owner login, used by the store manager only.
-- `serve.mjs`: the local server. `/signup` serves `signup.html`, an address ending in `/` redirects to the same address without it, and its own files, this README and the tests are not served.
+- `serve.mjs`: the local server. `/signup` serves `signup.html`, `/download` serves `download.html`, the app file is sent as a download, an address ending in `/` redirects to the same address without it, and its own files, this README and the tests are not served.
 - `img/menu/`: the drink photos the landing page shows (from Drip & Co's menu).
 - `test/`: run `node --test "test/*.test.mjs"` from this folder.
 

@@ -28,7 +28,7 @@ function loads(page) {
   return [...seen].map((f) => relative(root, f).replaceAll('\\', '/'));
 }
 
-for (const page of ['index.html', 'signup.html']) {
+for (const page of ['index.html', 'signup.html', 'download.html']) {
   test(`${page} never loads firebase-config.js`, () => {
     const files = loads(page);
     assert.ok(!files.includes('firebase-config.js'), `${page} loads: ${files.join(', ')}`);
