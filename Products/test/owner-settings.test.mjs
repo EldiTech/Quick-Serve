@@ -33,3 +33,23 @@ test('the name on GCash: trimmed, 1 to 60 characters, an emoji counts once', () 
 test('a phone number that is not 11 digits from 09 shows as it is', () => {
   assert.equal(formatPhone('+639455715151'), '+639455715151');
 });
+
+import { fitWithin, smallEnough, MAX_QR_BYTES } from '../js/lib/owner-settings.js';
+
+test('a picture is scaled to at most 1024 px on its longest side, never up', () => {
+  assert.deepEqual(fitWithin(3000, 1500, 1024), { w: 1024, h: 512 });
+  assert.deepEqual(fitWithin(1000, 4000, 1024), { w: 256, h: 1024 });
+  assert.deepEqual(fitWithin(500, 300, 1024), { w: 500, h: 300 });
+});
+
+test('quality steps down from 0.9 by 0.1 to 0.5 until the picture fits 600 KiB', async () => {
+  assert.equal(MAX_QR_BYTES, 614400);
+  const tried = [];
+  const encode = (size) => async (q) => { tried.push(q); return new Uint8Array(size(q)); };
+  const ok = await smallEnough(encode((q) => (q > 0.65 ? 700_000 : 500_000)), MAX_QR_BYTES);
+  assert.equal(ok.length, 500_000);
+  assert.deepEqual(tried, [0.9, 0.8, 0.7, 0.6]);
+  tried.length = 0;
+  assert.equal(await smallEnough(encode(() => 700_000), MAX_QR_BYTES), null);
+  assert.deepEqual(tried, [0.9, 0.8, 0.7, 0.6, 0.5]);
+});

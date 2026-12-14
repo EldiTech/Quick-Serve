@@ -37,3 +37,27 @@ export function formatPhone(n) {
   if (!/^09\d{9}$/.test(s)) return s;
   return `${s.slice(0, 4)} ${s.slice(4, 7)} ${s.slice(7)}`;
 }
+
+/** The rules' limit for a stored picture, in bytes (600 KiB). */
+export const MAX_QR_BYTES = 614400;
+export const CHOOSE_QR = 'Choose your GCash QR picture';
+export const QR_TOO_BIG = 'That picture is too big. Try a screenshot instead.';
+
+/** The size to draw a w×h picture at so its longest side is at most `max` (never larger). */
+export function fitWithin(w, h, max) {
+  const scale = Math.min(1, max / Math.max(w, h));
+  return { w: Math.max(1, Math.round(w * scale)), h: Math.max(1, Math.round(h * scale)) };
+}
+
+/**
+ * Encodes at quality 0.9, then 0.8 … 0.5 until the bytes fit `maxBytes`.
+ * @param {(quality: number) => Promise<Uint8Array>} encode
+ * @returns {Promise<Uint8Array|null>} null when still too big at 0.5
+ */
+export async function smallEnough(encode, maxBytes) {
+  for (const quality of [0.9, 0.8, 0.7, 0.6, 0.5]) {
+    const bytes = await encode(quality);
+    if (bytes.length <= maxBytes) return bytes;
+  }
+  return null;
+}
