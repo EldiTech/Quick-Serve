@@ -1,24 +1,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyLogin } from '../js/lib/owner-login.js';
+import { loginAccount } from '../js/lib/owner-login.js';
 
-const gate = { username: 'admin', password: 'admin' };
-
-test('the owner username works in any case, with spaces around it', () => {
-  assert.equal(classifyLogin(' Admin ', 'admin', gate), 'gate');
+test('the staff username is its quickserve.local account, in any case, with spaces around it', () => {
+  assert.deepEqual(loginAccount(' QuickServe2026 '), { kind: 'username', email: 'quickserve2026@quickserve.local' });
 });
 
-test('the owner username with the wrong password is refused', () => {
-  assert.equal(classifyLogin('admin', 'nope', gate), 'gate-wrong');
+test('an email is used as it is', () => {
+  assert.deepEqual(loginAccount('  ana@example.com '), { kind: 'email', email: 'ana@example.com' });
+  assert.deepEqual(loginAccount('quickserve2026@quickserve.local'),
+    { kind: 'email', email: 'quickserve2026@quickserve.local' });
 });
 
-test('an email goes to Firebase', () => {
-  assert.equal(classifyLogin('ana@example.com', 'x', gate), 'email');
-  assert.equal(classifyLogin('  ana@example.com ', 'x', gate), 'email');
+test('the old admin gate is gone: "admin" is just a username Firebase will check', () => {
+  assert.deepEqual(loginAccount('admin'), { kind: 'username', email: 'admin@quickserve.local' });
 });
 
-test('anything else is unknown', () => {
-  assert.equal(classifyLogin('ana', 'x', gate), 'unknown');
-  assert.equal(classifyLogin('', 'x', gate), 'unknown');
-  assert.equal(classifyLogin('ana@x', 'x', gate), 'unknown');
+test('anything else is neither', () => {
+  assert.equal(loginAccount(''), null);
+  assert.equal(loginAccount('ana@x'), null);
+  assert.equal(loginAccount('two words'), null);
+  assert.equal(loginAccount('-dash'), null);
 });

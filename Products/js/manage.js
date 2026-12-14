@@ -18,12 +18,12 @@ import {
   getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
   onSnapshot, serverTimestamp, deleteField, Bytes, writeBatch,
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
-import { firebaseConfig, databaseId, localLogin, firebaseAccount } from './firebase/firebase-config.js';
+import { firebaseConfig, databaseId } from './firebase/firebase-public.js';
 import {
   TILES, numberOr, plain, badge, validImage, categoriesOf, categoryLabel, categoryKinds,
   tileColors, menuOrder,
 } from './lib/stores.js';
-import { classifyLogin } from './lib/owner-login.js';
+import { loginAccount } from './lib/owner-login.js';
 import {
   MAX_GROUPS, sizeGroup, choiceGroupsOf, buildChoiceGroup, hoursRows, hoursToMap, copyGroupsToSection,
   formGroup, pricingOf,
@@ -123,11 +123,6 @@ function withTimeout(promise, ms) {
 
 function friendly(err) {
   switch (err?.code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-    case 'auth/invalid-email':
-      return 'The page could not sign in to Firebase. Check the account in firebase-config.js.';
     case 'auth/too-many-requests':
       return 'Too many tries. Wait a minute and try again.';
     case 'auth/network-request-failed':
@@ -529,24 +524,22 @@ $('login-form').addEventListener('submit', async (e) => {
   const password = $('login-password').value;
   if (!identifier) return fieldError('login-username', 'Enter your email or username.');
   if (!password) return fieldError('login-password', 'Enter your password.');
-  const kind = classifyLogin(identifier, password, localLogin);
-  if (kind === 'gate-wrong' || kind === 'unknown') {
-    return loginError(kind === 'unknown' && identifier.includes('@')
+  const account = loginAccount(identifier);
+  if (!account) {
+    return loginError(identifier.includes('@')
       ? "That email address doesn't look right."
       : 'That username or password is not right.');
   }
   setBusy($('login-submit'), true, 'Signing in…');
   try {
-    if (kind === 'gate') {
-      // The owner username: sign in to Firebase as the admin account behind it.
-      await signInWithEmailAndPassword(auth, firebaseAccount.email, firebaseAccount.password);
-    } else {
-      // An email: Firebase checks the password, then checkAdmin() checks it's an owner.
-      await signInWithEmailAndPassword(auth, identifier, password);
-    }
+    // Firebase checks the password, then checkAdmin() checks it's staff.
+    await signInWithEmailAndPassword(auth, account.email, password);
   } catch (err) {
     setBusy($('login-submit'), false);
-    loginError(kind === 'gate' ? friendly(err) : accountMessage(err?.code, 'logIn').message);
+    const { message } = accountMessage(err?.code, 'logIn');
+    loginError(account.kind === 'username' && message === "That email and password don't match."
+      ? 'That username or password is not right.'
+      : message);
   }
 });
 

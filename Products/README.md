@@ -14,7 +14,7 @@ Five pages, served from this folder. They run on this computer only: the server 
 
 Double-click `tools/start.cmd` (or run `node tools/serve.mjs` from this folder). It opens the landing page. Store owners sign in from there (**Store owner sign in**, which opens http://localhost:5173/store). The staff store manager has no link: open http://localhost:5173/manage.
 
-Owner sign-in: username `admin`, password `admin`.
+Staff sign-in: username `quickserve2026` and the staff password (kept by QuickServe, never written in this repository).
 
 ## The app download
 
@@ -31,7 +31,7 @@ Notes: the release build is currently signed with the debug key (`android/app/bu
 
 ## Putting it online
 
-The public pages (landing, sign-up, download, store owners) are on Firebase Hosting: https://quick-serve-7ec9c.web.app. `firebase.json` lists what is left out: **the store manager (`manage.html`, `js/manage.js`), `js/firebase/firebase-config.js` and the `tools/` and `test/` folders never go online**, because that config file holds the owner login. So the staff store manager works only on this computer, and on the live site `/manage` is a 404. Run the store manager here with `tools/start.cmd`.
+The public pages (landing, sign-up, download, store owners) are on Firebase Hosting: https://quick-serve-7ec9c.web.app. `firebase.json` lists what is left out: **the store manager (`manage.html`, `js/manage.js`) and the `tools/` and `test/` folders never go online**. So the staff store manager works only on this computer, and on the live site `/manage` is a 404. Run the store manager here with `tools/start.cmd`.
 
 To redeploy: `npx firebase-tools deploy --only hosting` from the project folder (sign in first with `firebase login`).
 
@@ -42,15 +42,14 @@ To redeploy: `npx firebase-tools deploy --only hosting` from the project folder 
 - **Create account** (`/signup`) makes a customer account, saved the way the app saves one: a Firebase account plus `users/{uid}` with `name`, `email`, `phone` and `createdAt`. Passwords need 8+ characters. Firebase emails a link to confirm the address; the person then logs in to the QuickServe app with that email.
 - **Staff sign in** (`/manage`, opened by its address) lets in QuickServe staff only. A customer account that tries is told "… isn't a store owner account, so it can't open the store manager" and is signed out.
 - An owner is a Firebase account with a document in the `admins` collection, named by the account's uid. **No page can make one**: `firestore.rules` lets no browser write `admins`. Owners are added by hand, in the Firebase console (or with the project's admin credentials).
-- Today there is one owner, the `admin` login. Every owner can edit every store.
+- Today there is one staff account, `quickserve2026`. Every staff account can edit every store.
 - Signing up on one tab never signs out an owner on another: the sign-up page keeps the new account in memory only, and signs it out when done.
 
 ## How sign-in works
 
-- `admin` / `admin` is only a gate on the page (see `js/firebase/firebase-config.js`). Firebase itself needs passwords of 6+ characters, so behind the gate the page signs in to Firebase as `admin@quickserve.local`, using a long random password stored in that file.
-- Owners who have their own Firebase account sign in with their email and password instead.
-- That Firebase user is listed in `admins`, which is what lets it write stores. To revoke access, delete its document there (or the user in Firebase Auth).
-- `js/firebase/firebase-config.js` holds the owner login. The public pages never load it: they use `js/firebase/firebase-public.js`, the project's public web settings (a test checks this). The store manager does load it, so anyone who can open `/manage` can download it. That is fine while the server only answers on this computer. **Before putting these pages online, change that password and move the login off the page.**
+- A username with no `@` (`quickserve2026`) is the Firebase account `<username>@quickserve.local`. An email is used as typed. Either way Firebase checks the password; the page stores no password of its own (`js/lib/owner-login.js`).
+- That Firebase user is listed in `admins`, which is what lets it write stores. To revoke access, delete its document there (or the user in Firebase Auth). To change the password, change it in Firebase Auth (console, or with the project's admin credentials).
+- No page loads `js/firebase/firebase-config.js` any more (a test checks this): every page uses `js/firebase/firebase-public.js`, the project's public web settings, which are not secret.
 
 ## Store owners (`/store`)
 
@@ -90,7 +89,7 @@ Products/
   css/        styles.css (shared by all pages), landing.css, download.css
   js/         landing.js, download.js, signup.js, manage.js (the store manager)
     lib/        shared pieces, below
-    firebase/   firebase-public.js, firebase-config.js, firebase-config.example.js
+    firebase/   firebase-public.js
   img/  fonts/  downloads/                              pictures, the Nunito font, the app file
   tools/      serve.mjs, publish-apk.mjs, start.cmd     run on this computer; never put online
   test/                                                 run: node --test "test/*.test.mjs"
@@ -98,7 +97,7 @@ Products/
 
 - Each page loads its own `js/<page>.js` and `css/styles.css`; the landing and download pages also load `css/landing.css`, and the download page `css/download.css`.
 - `js/lib/`: shared pieces. `stores.js` (how the app draws a store), `choices.js` (sizes, choice groups and pickup hours), `details.js` (the map pin and invite codes), `owner-login.js`, `account-errors.js` (Firebase errors in plain words), `validate.js` (the sign-up checks, same as the app's), `transitions.js` (page hand-offs), `page-motion.js` (the rise-in and top-bar shadow the landing and download pages share), `download-info.js` (how the download page words the file's details).
-- `js/firebase/firebase-public.js`: public web settings, used by every page. `firebase-config.js`: adds the owner login, used by the store manager only (it is not in git; copy `firebase-config.example.js` to make it).
+- `js/firebase/firebase-public.js`: public web settings, used by every page.
 - `tools/serve.mjs`: the local server. `/signup` serves `signup.html`, `/download` serves `download.html`, the app file is sent as a download, an address ending in `/` redirects to the same address without it, and the tools, this README and the tests are not served.
 - `tools/publish-apk.mjs`: puts a new build on the download page; `downloads/` holds the app file and `app.json`.
 - `img/menu/`: the drink photos the landing page shows (from Drip & Co's menu).
@@ -108,4 +107,4 @@ Products/
 - `design/legacy/store-manager-2026-12-13-before-landing/` (one folder up): the store manager as it was just before the landing page was added.
 - `design/legacy/store-manager-2026-12-13/`: the version before that.
 
-Neither copy includes `firebase-config.js`.
+Neither copy includes `firebase-config.js`, and both still import it, so neither runs as it is.

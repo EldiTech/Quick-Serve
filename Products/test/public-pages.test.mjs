@@ -1,5 +1,5 @@
-// The public pages (landing, sign-up) must never load firebase-config.js,
-// which holds the owner login. Follows every script and import they load.
+// No page may load firebase-config.js, the file that once held the staff
+// login. Follows every script and import each page loads.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -28,7 +28,9 @@ function loads(page) {
   return [...seen].map((f) => relative(root, f).replaceAll('\\', '/'));
 }
 
-for (const page of ['index.html', 'signup.html', 'download.html', 'store.html']) {
+// No page loads it any more (the staff sign-in types its own password), and it
+// must not come back: anything it held would be served to every visitor.
+for (const page of ['index.html', 'signup.html', 'download.html', 'manage.html', 'store.html']) {
   test(`${page} never loads firebase-config.js`, () => {
     const files = loads(page);
     assert.ok(!files.includes('js/firebase/firebase-config.js'), `${page} loads: ${files.join(', ')}`);
@@ -36,8 +38,8 @@ for (const page of ['index.html', 'signup.html', 'download.html', 'store.html'])
   });
 }
 
-test('the store manager does load it (the check can see imports)', () => {
-  assert.ok(loads('manage.html').includes('js/firebase/firebase-config.js'));
+test('the check can see imports', () => {
+  assert.ok(loads('manage.html').includes('js/firebase/firebase-public.js'));
 });
 
 test('the download button links to the app file in the GitHub repository', () => {
