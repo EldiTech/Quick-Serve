@@ -152,6 +152,35 @@ test('create refused: store paused', async () => {
   );
 });
 
+test("create refused: in someone else's name", async () => {
+  await assertFails(setDoc(doc(as('alice'), 'orders/new1'), newOrder({ uid: 'bob' })));
+  await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'orders/new1'), newOrder()));
+});
+
+test('create refused: a pickup time in the past, or over 40 days ahead', async () => {
+  const at = (ms) => ({ asap: false, at: Timestamp.fromMillis(Date.now() + ms) });
+  await assertFails(setDoc(doc(as('alice'), 'orders/new1'), newOrder({ pickup: at(-60 * 60000) })));
+  await assertFails(setDoc(doc(as('alice'), 'orders/new2'), newOrder({ pickup: at(41 * DAY) })));
+  // A phone clock a few minutes slow is let through.
+  await assertSucceeds(setDoc(doc(as('alice'), 'orders/new3'), newOrder({ pickup: at(-5 * 60000) })));
+  await assertSucceeds(setDoc(doc(as('alice'), 'orders/new4'), newOrder({ pickup: at(30 * DAY) })));
+});
+
+test('create refused: an unknown store, or a store-made status', async () => {
+  await assertFails(setDoc(doc(as('alice'), 'orders/new1'), newOrder({ storeId: 'no-such-store' })));
+  await assertFails(setDoc(doc(as('alice'), 'orders/new2'), newOrder({ status: 'confirmed' })));
+  await assertFails(setDoc(doc(as('alice'), 'orders/new3'), newOrder({ items: [] })));
+  await assertFails(setDoc(doc(as('alice'), 'orders/new4'), newOrder({ total: -1 })));
+  await assertFails(setDoc(doc(as('alice'), 'orders/new5'), newOrder({ extra: true })));
+});
+
+test('a 60-letter name with ñ is accepted (the app counts letters, not bytes)', async () => {
+  const name = `${'a'.repeat(59)}ñ`; // 60 letters as the app counts them, 61 bytes
+  await assertSucceeds(
+    setDoc(doc(as('alice'), 'orders/new1'), newOrder({ customer: { name, phone: '09171234567' } })),
+  );
+});
+
 test('create refused: no updatedAt', async () => {
   await assertFails(
     setDoc(doc(as('alice'), 'orders/new1'), newOrder({ updatedAt: undefined })),
@@ -393,6 +422,28 @@ test('owner pauses the store and sets GCash; a customer cannot; bad GCash refuse
     updateDoc(store('owner'), { gcash: { ...gcash, name: '' }, updatedAt: serverTimestamp() }),
   );
   await assertSucceeds(updateDoc(store('owner'), { gcash, updatedAt: serverTimestamp() }));
+});
+
+test("owner can't change what stays with QuickServe: list position, tile, or another store", async () => {
+  const store = (uid, id = 'drip-and-co') => doc(as(uid), 'stores', id);
+  await assertFails(updateDoc(store('owner'), { order: 1, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(store('owner'), { tile: 'navy', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(store('owner', 'west-side'), { paused: true, updatedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(store('owner'), { prepMinutes: 20, leadDays: 1, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(store('owner'), { prepMinutes: 0, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(store('owner'), { leadDays: 31, updatedAt: serverTimestamp() }));
+});
+
+test("a profile: only its own person, and only with that account's email", async () => {
+  const profile = (uid, id = uid) => doc(env.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore(), 'users', id);
+  await assertSucceeds(setDoc(profile('alice'), {
+    name: 'Ana', email: 'alice@example.com', phone: '09171234567', createdAt: serverTimestamp(),
+  }));
+  await assertFails(getDoc(profile('bob', 'alice')));
+  await assertFails(setDoc(profile('bob', 'alice'), { name: 'Not Ana' }, { merge: true }));
+  await assertFails(setDoc(profile('alice'), { email: 'someone@else.com' }, { merge: true }));
+  await assertFails(setDoc(profile('alice'), { admin: true }, { merge: true }));
+  await assertSucceeds(setDoc(profile('alice'), { phone: '09181112222' }, { merge: true }));
 });
 
 test('owner switches a menu item off', async () => {
