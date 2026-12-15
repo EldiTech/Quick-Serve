@@ -179,6 +179,7 @@ class PageHeader extends StatelessWidget {
     required this.subtitle,
     this.trailing,
     this.heroLogo = false,
+    this.subtitleChild,
   });
 
   /// The big heading.
@@ -186,6 +187,10 @@ class PageHeader extends StatelessWidget {
 
   /// The line under it.
   final String subtitle;
+
+  /// Shown in place of [subtitle] when given, such as a placeholder while
+  /// the line's numbers load.
+  final Widget? subtitleChild;
 
   /// Sits opposite the logo (Home's "Guest" pill).
   final Widget? trailing;
@@ -259,15 +264,16 @@ class PageHeader extends StatelessWidget {
               ),
               const BrandSwoosh(),
               const SizedBox(height: 6),
-              Text(
-                subtitle,
-                style: Brand.text(
-                  19,
-                  weight: 500,
-                  color: Brand.slate,
-                  height: 1.3,
-                ),
-              ),
+              subtitleChild ??
+                  Text(
+                    subtitle,
+                    style: Brand.text(
+                      19,
+                      weight: 500,
+                      color: Brand.slate,
+                      height: 1.3,
+                    ),
+                  ),
             ],
           ),
         ),

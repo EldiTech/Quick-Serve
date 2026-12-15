@@ -201,9 +201,14 @@ class StoresBuilder extends StatefulWidget {
     required this.builder,
     this.sliver = false,
     this.fullScreen = false,
+    this.placeholder,
   });
 
   final Widget Function(BuildContext context, List<Store> stores) builder;
+
+  /// Shown while the first list loads, shaped like what it will be; a
+  /// spinner when null.
+  final Widget? placeholder;
 
   /// Wrap the states for a CustomScrollView.
   final bool sliver;
@@ -263,10 +268,11 @@ class _StoresBuilderState extends State<StoresBuilder> {
         final stores = snap.data;
         if (stores == null) {
           return _state(
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: CircularProgressIndicator()),
-            ),
+            widget.placeholder ??
+                const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
           );
         }
         if (stores.isEmpty) {

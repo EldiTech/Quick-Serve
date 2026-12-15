@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/page_parts.dart';
+import '../widgets/placeholders.dart';
 import '../widgets/store_card.dart';
 import 'store_repository.dart';
 
@@ -14,6 +15,7 @@ class StoresScreen extends StatelessWidget {
     // area is applied only around the list itself.
     return StoresBuilder(
       fullScreen: true,
+      placeholder: const StoresPageSkeleton(),
       builder: (context, stores) {
         final count = stores.length;
         return PageFrame(
@@ -31,16 +33,7 @@ class StoresScreen extends StatelessWidget {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                     sliver: SliverGrid.builder(
-                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 220,
-                        mainAxisSpacing: 14,
-                        crossAxisSpacing: 14,
-                        // The logo's room plus four lines of text (name,
-                        // category, Open/Closed, hours), which grow with
-                        // the phone's text size.
-                        mainAxisExtent:
-                            118 + MediaQuery.textScalerOf(context).scale(92),
-                      ),
+                      gridDelegate: storeGridDelegate(context),
                       itemCount: count,
                       itemBuilder: (_, i) => StoreCard(store: stores[i]),
                     ),

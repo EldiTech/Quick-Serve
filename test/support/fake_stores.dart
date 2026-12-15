@@ -75,3 +75,19 @@ class FakeStoreRepository implements StoreRepository {
   Future<Uint8List?> image(String storeId, String imageId) async =>
       images['$storeId/$imageId'];
 }
+
+/// Stores and a menu that arrive only when the test adds them to [stores]
+/// or [menu]: for what shows while they load.
+class HeldStoreRepository implements StoreRepository {
+  final stores = StreamController<List<Store>>.broadcast();
+  final menu = StreamController<List<Product>>.broadcast();
+
+  @override
+  Stream<List<Store>> watchStores() => stores.stream;
+
+  @override
+  Stream<List<Product>> watchMenu(String storeId) => menu.stream;
+
+  @override
+  Future<Uint8List?> image(String storeId, String imageId) async => null;
+}

@@ -9,6 +9,7 @@ import 'package:quickserve/stores/store_data.dart';
 import 'package:quickserve/stores/store_repository.dart';
 import 'package:quickserve/stores/stores_screen.dart';
 import 'package:quickserve/theme/app_theme.dart';
+import 'package:quickserve/widgets/placeholders.dart';
 import 'package:quickserve/widgets/store_card.dart';
 
 import 'support/sample_orders.dart';
@@ -260,7 +261,7 @@ void main() {
     await tester.pumpWidget(_app(_FakeStores(stores.stream)));
 
     // Waiting for the first snapshot.
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(StoresPageSkeleton), findsOneWidget);
 
     stores.add([
       Store.fromMap('a', {'name': 'Alpha', 'category': 'Food', 'order': 1}),

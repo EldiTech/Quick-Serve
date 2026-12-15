@@ -125,12 +125,32 @@ IconData? categoryIcon(String category) =>
       _ => null,
     };
 
+/// The Stores tab's grid of [StoreCard]s: cards up to 220 wide, 14 apart,
+/// [StoreCard.gridExtent] tall.
+SliverGridDelegate storeGridDelegate(BuildContext context) =>
+    SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: 220,
+      mainAxisSpacing: 14,
+      crossAxisSpacing: 14,
+      mainAxisExtent: StoreCard.gridExtent(context),
+    );
+
 /// One store: its logo or a painted tile, the name and the category.
 /// Tapping it opens the store's page.
 class StoreCard extends StatelessWidget {
   const StoreCard({super.key, required this.store});
 
   final Store store;
+
+  /// How tall Home's row of cards is: the logo's room plus four lines of
+  /// text (name, category, Open/Closed, hours), which grow with the phone's
+  /// text size so nothing is squeezed.
+  static double rowHeight(BuildContext context) =>
+      140 + MediaQuery.textScalerOf(context).scale(92);
+
+  /// How tall a card is in the Stores grid: the same, with a smaller logo.
+  static double gridExtent(BuildContext context) =>
+      118 + MediaQuery.textScalerOf(context).scale(92);
 
   @override
   Widget build(BuildContext context) {

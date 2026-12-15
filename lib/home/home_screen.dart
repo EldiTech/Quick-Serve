@@ -7,6 +7,7 @@ import '../store_side/owner_store_cards.dart';
 import '../stores/store_repository.dart';
 import '../theme/brand.dart';
 import '../widgets/page_parts.dart';
+import '../widgets/placeholders.dart';
 import '../widgets/store_card.dart';
 
 /// Home tab: the logo and who you are, a greeting (by first name once signed
@@ -74,12 +75,10 @@ class HomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               StoresBuilder(
+                placeholder: const StoreRowSkeleton(),
                 builder: (context, stores) {
                   return SizedBox(
-                    // Logo area plus room for the four text lines (name,
-                    // category, Open/Closed, hours), which grows with the
-                    // phone's text size so nothing is squeezed.
-                    height: 140 + MediaQuery.textScalerOf(context).scale(92),
+                    height: StoreCard.rowHeight(context),
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 20),

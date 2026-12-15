@@ -11,6 +11,7 @@ import '../theme/brand.dart';
 import '../widgets/menu_description.dart';
 import '../widgets/page_controls.dart';
 import '../widgets/paper_backdrop.dart';
+import '../widgets/placeholders.dart';
 import '../widgets/store_card.dart' show OpenStatusText, categoryIcon;
 import '../widgets/store_tile.dart';
 import 'open_status.dart';
@@ -297,7 +298,7 @@ class _StoreScreenState extends State<StoreScreen> with LiveStore<StoreScreen> {
               if (store.shows(p.section)) p,
           ];
     if (products == null) {
-      return [message(const Center(child: CircularProgressIndicator()))];
+      return [message(const MenuSkeleton())];
     }
     if (products.isEmpty) {
       return [
