@@ -16,6 +16,7 @@ import 'fake_stores.dart';
 
 /// [home] inside every scope the app has, each a fake unless given, and a
 /// clock stopped at [now] (default Tue 15 Dec 2026, 10:00 AM in Manila).
+/// [reduceMotion] stands for a device set to show less motion.
 Widget testApp({
   required Widget home,
   FakeAccountRepository? accounts,
@@ -25,6 +26,7 @@ Widget testApp({
   FakeDeviceServices? device,
   CartStorage? cart,
   DateTime? now,
+  bool reduceMotion = false,
 }) => AccountScope(
   repository: accounts ?? FakeAccountRepository(),
   child: StoreScope(
@@ -40,7 +42,18 @@ Widget testApp({
             child: ClockScope(
               now: () => now ?? DateTime.utc(2026, 12, 15, 2, 0),
               tick: null,
-              child: MaterialApp(theme: buildQuickServeTheme(), home: home),
+              child: MaterialApp(
+                theme: buildQuickServeTheme(),
+                home: home,
+                builder: reduceMotion
+                    ? (context, child) => MediaQuery(
+                        data: MediaQuery.of(
+                          context,
+                        ).copyWith(disableAnimations: true),
+                        child: child!,
+                      )
+                    : null,
+              ),
             ),
           ),
         ),

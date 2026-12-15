@@ -18,6 +18,50 @@ abstract final class BrandMotion {
   /// How far (logical px) incoming content rises.
   static const rise = 24.0;
 
+  // Small motion, gated by how often it is seen: things tapped all the time
+  // move for 110–180 ms with no bounce, occasional changes take 220–320 ms,
+  // and rare moments up to 1.6 s, then everything rests.
+
+  /// A finger going down on a card or a row: it presses in.
+  static const press = Duration(milliseconds: 110);
+
+  /// The finger lifting: it springs back.
+  static const release = Duration(milliseconds: 180);
+
+  /// One hop of a small icon, such as the order bar's bag.
+  static const bump = Duration(milliseconds: 260);
+
+  /// An occasional change settling into place: the order bar arriving, a
+  /// tracking step changing.
+  static const settle = Duration(milliseconds: 320);
+
+  /// A drawing playing once, the first time it shows.
+  static const scene = Duration(milliseconds: 1600);
+
+  /// How long a wait stays blank before its placeholder or plate shows, so
+  /// an answer that comes quickly never flashes one.
+  static const placeholderDelay = Duration(milliseconds: 150);
+
+  /// One sweep of the light across a placeholder.
+  static const shimmer = Duration(milliseconds: 1300);
+
+  /// The longest a loading animation runs. After it, it rests on a still
+  /// frame while its words stay, which spares the battery and lets a test
+  /// that never answers settle.
+  static const loadingCap = Duration(seconds: 20);
+
+  /// One pulse of the ring around the current tracking step.
+  static const pulse = Duration(milliseconds: 1200);
+
+  /// How many times that ring pulses before it rests.
+  static const pulses = 3;
+
+  /// The orange glow of a new order on the store's board, fading out.
+  static const glow = Duration(milliseconds: 1200);
+
+  /// How small a pressed card gets.
+  static const pressScale = 0.97;
+
   /// Maps [t] from the window [a]..[b] onto 0..1 (clamped).
   static double window(double t, double a, double b) =>
       ((t - a) / (b - a)).clamp(0.0, 1.0);

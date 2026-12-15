@@ -1,0 +1,214 @@
+import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/transitions.dart';
+
+/// Presses [child] in a touch ([BrandMotion.pressScale]) while a finger is
+/// down on it, and lets it spring back when the finger lifts, slides away to
+/// scroll, or the touch is cancelled. It only listens, so the tap itself
+/// still belongs to [child]. Still with reduce motion.
+class PressScale extends StatefulWidget {
+  const PressScale({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  /// The finger holding it down, and where it went down.
+  int? _pointer;
+  Offset _down = Offset.zero;
+  bool _pressed = false;
+
+  void _press(bool pressed) {
+    if (_pressed != pressed) setState(() => _pressed = pressed);
+  }
+
+  void _onDown(PointerDownEvent e) {
+    if (_pointer != null) return;
+    _pointer = e.pointer;
+    _down = e.position;
+    _press(true);
+  }
+
+  void _onMove(PointerMoveEvent e) {
+    if (e.pointer == _pointer && (e.position - _down).distance > kTouchSlop) {
+      _letGo(e.pointer);
+    }
+  }
+
+  void _letGo(int pointer) {
+    if (pointer != _pointer) return;
+    _pointer = null;
+    _press(false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Listener(
+      onPointerDown: _onDown,
+      onPointerMove: _onMove,
+      onPointerUp: (e) => _letGo(e.pointer),
+      onPointerCancel: (e) => _letGo(e.pointer),
+      child: AnimatedScale(
+        scale: _pressed && !still ? BrandMotion.pressScale : 1,
+        duration: brandDuration(
+          context,
+          _pressed ? BrandMotion.press : BrandMotion.release,
+        ),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Gives [child] one small hop (up to 118 % and back over [BrandMotion.bump])
+/// each time [value] changes; nothing when it is first built or rebuilt with
+/// the same value. Still with reduce motion.
+class BumpOnChange extends StatefulWidget {
+  const BumpOnChange({super.key, required this.value, required this.child});
+
+  final Object? value;
+  final Widget child;
+
+  @override
+  State<BumpOnChange> createState() => _BumpOnChangeState();
+}
+
+class _BumpOnChangeState extends State<BumpOnChange>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _hop = AnimationController(
+    vsync: this,
+    duration: BrandMotion.bump,
+  );
+  late final Animation<double> _scale = _hop.drive(
+    TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.0,
+          end: 1.18,
+        ).chain(CurveTween(curve: Curves.easeOut)),
+        weight: 40,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.18,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
+        weight: 60,
+      ),
+    ]),
+  );
+  bool _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    if (_still) _hop.reset();
+  }
+
+  @override
+  void didUpdateWidget(BumpOnChange old) {
+    super.didUpdateWidget(old);
+    if (widget.value != old.value && !_still) _hop.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _hop.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ScaleTransition(scale: _scale, child: widget.child);
+}
+
+/// Builds a drawing at `t`, which runs once from 0 to 1 in a straight line
+/// over [duration]. It starts when the page it is on has finished arriving,
+/// so it isn't spent behind the page transition, and never plays again while
+/// it lives: a rebuild shows it resting at 1. With reduce motion, `t` is 1
+/// from the first build.
+class PlayOnce extends StatefulWidget {
+  const PlayOnce({super.key, required this.duration, required this.builder});
+
+  final Duration duration;
+  final Widget Function(BuildContext context, double t) builder;
+
+  @override
+  State<PlayOnce> createState() => _PlayOnceState();
+}
+
+class _PlayOnceState extends State<PlayOnce>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _play = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+
+  /// Whether it has been told when to start.
+  bool _started = false;
+
+  /// The arriving page's animation, while waiting for it to finish.
+  Animation<double>? _page;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _started = true;
+      _stopWaiting();
+      _play.value = 1;
+      return;
+    }
+    if (_started) return;
+    _started = true;
+    final route = ModalRoute.of(context);
+    final page = route?.animation;
+    // A pushed page's first frame is built offstage, with its animation
+    // standing in as complete so heroes can measure; the real one takes over
+    // after that frame. So offstage counts as still arriving.
+    if (page == null ||
+        (!route!.offstage && page.status == AnimationStatus.completed)) {
+      _play.forward();
+      return;
+    }
+    _page = page..addStatusListener(_onPage);
+    if (route.offstage) {
+      // In case the real animation had already finished when it took over,
+      // which would leave no status change to hear.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_page != null && !route.offstage) _onPage(page.status);
+      });
+    }
+  }
+
+  void _onPage(AnimationStatus status) {
+    if (status != AnimationStatus.completed) return;
+    _stopWaiting();
+    _play.forward();
+  }
+
+  void _stopWaiting() {
+    _page?.removeStatusListener(_onPage);
+    _page = null;
+  }
+
+  @override
+  void dispose() {
+    _stopWaiting();
+    _play.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _play,
+    builder: (context, _) => widget.builder(context, _play.value),
+  );
+}
