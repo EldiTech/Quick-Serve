@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../order/order_draft.dart' show choiceLabel;
 import '../order/order_record.dart';
 import '../stores/product_data.dart';
 import '../theme/brand.dart';
@@ -125,7 +126,7 @@ class _Step extends StatelessWidget {
 /// “less ice” (as the order screen showed it before sending).
 String itemDetails(OrderItem item) => [
   ?item.size?.name,
-  for (final c in item.choices) '${c.name} ${c.group.toLowerCase()}',
+  for (final c in item.choices) choiceLabel(c),
   for (final a in item.addons) a.name,
   if (item.note.isNotEmpty) '“${item.note}”',
 ].join(' · ');

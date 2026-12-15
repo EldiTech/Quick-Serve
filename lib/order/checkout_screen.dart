@@ -296,8 +296,12 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                     if (_error case final error?)
                       _Callout(
                         error,
+                        // Only when Place order could send it too: not after
+                        // the store paused or the order stopped fitting.
                         action: TextButton(
-                          onPressed: _sending ? null : () => _place(lines),
+                          onPressed: ready && !_sending
+                              ? () => _place(lines)
+                              : null,
                           child: const Text('Try again'),
                         ),
                       ),
@@ -445,8 +449,10 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       if (next != null) {
         _day = days.firstWhere((d) => d.slots.contains(next)).day;
         _slot = next;
+        _notice = "That time has passed; we picked the next one.";
+      } else {
+        _notice = "That time isn't available any more. Pick another.";
       }
-      _notice = "That time has passed; we picked the next one.";
     });
     return null;
   }

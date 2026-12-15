@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../stores/product_data.dart';
+import '../stores/product_picture.dart';
 import '../stores/store_data.dart';
 import '../theme/brand.dart';
 import '../widgets/menu_description.dart';
@@ -371,7 +372,6 @@ class _Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final image = product.image;
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -392,16 +392,12 @@ class _Photo extends StatelessWidget {
       child: SizedBox(
         height: 200,
         width: double.infinity,
-        child: image == null
-            ? fallback
-            : Image.memory(
-                image,
-                fit: BoxFit.cover,
-                cacheWidth: 900,
-                gaplessPlayback: true,
-                semanticLabel: product.name,
-                errorBuilder: (_, _, _) => fallback,
-              ),
+        child: ProductPicture(
+          storeId: store.id,
+          product: product,
+          placeholder: fallback,
+          cacheWidth: 900,
+        ),
       ),
     );
   }

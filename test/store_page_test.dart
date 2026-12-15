@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -34,6 +35,43 @@ class _Shop implements StoreRepository {
     asked.add(storeId);
     return menu;
   }
+}
+
+/// One store whose menu names its pictures; records which pictures are
+/// asked for.
+class _PictureShop implements StoreRepository {
+  _PictureShop(this.store, this.menu);
+  final Store store;
+  final List<Product> menu;
+  final asked = <String>[];
+
+  @override
+  Future<Uint8List?> image(String storeId, String imageId) async {
+    asked.add(imageId);
+    return tinyJpeg();
+  }
+
+  @override
+  Stream<List<Store>> watchStores() => Stream.value([store]);
+
+  @override
+  Stream<List<Product>> watchMenu(String storeId) => Stream.value(menu);
+}
+
+/// Stores that change while a page is open; one plain menu.
+class _LiveShop implements StoreRepository {
+  _LiveShop(this.stores);
+  final Stream<List<Store>> stores;
+
+  @override
+  Future<Uint8List?> image(String storeId, String imageId) async => null;
+
+  @override
+  Stream<List<Store>> watchStores() => stores;
+
+  @override
+  Stream<List<Product>> watchMenu(String storeId) =>
+      Stream.value(const [Product(id: 'latte', name: 'Iced Latte', price: 98)]);
 }
 
 /// A section's big heading in the list (the chips also carry section names).
@@ -160,6 +198,22 @@ void main() {
         'Medium 38',
         'Large 48',
       ]);
+    });
+
+    test('names its picture by id, without the picture itself', () {
+      final p = Product.fromMap('p3', {
+        'name': 'Mocha',
+        'image': {'id': 'img7', 'w': 480, 'h': 480},
+      });
+      expect(p.imageId, 'img7');
+      expect(p.image, isNull);
+      expect(Product.fromMap('p4', {'image': 'nope'}).imageId, isNull);
+      expect(
+        Product.fromMap('p5', {
+          'image': {'id': ''},
+        }).imageId,
+        isNull,
+      );
     });
 
     test('a half-filled product still loads', () {
@@ -376,6 +430,43 @@ void main() {
         findsNWidgets(2),
       ); // above and below the list
     });
+
+    testWidgets(
+      "downloads only the open page's pictures, and the next page's ahead",
+      (tester) async {
+        tester.view.physicalSize = const Size(800, 6000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final menu = [
+          for (var i = 1; i <= 35; i++)
+            Product(
+              id: 'p$i',
+              name: 'Drink $i',
+              price: 50,
+              section: 'All',
+              order: i,
+              imageId: 'img$i',
+            ),
+        ];
+        final repo = _PictureShop(store, menu);
+        await tester.pumpWidget(_app(repo, StoreScreen(store: store)));
+        await tester.pumpAndSettle();
+
+        // Pages 1 and 2 of 4: pictures 1–20, none of the rest.
+        expect(repo.asked.toSet(), {for (var i = 1; i <= 20; i++) 'img$i'});
+        expect(find.bySemanticsLabel('Drink 1'), findsWidgets);
+
+        await tester.tap(find.byTooltip('Next page').first);
+        await tester.pumpAndSettle();
+        // Page 2 was already in hand; page 3 comes in ahead. Nothing twice.
+        expect(repo.asked.toSet(), {for (var i = 1; i <= 30; i++) 'img$i'});
+        expect(repo.asked.length, repo.asked.toSet().length);
+
+        await tester.tap(find.byTooltip('Previous page').first);
+        await tester.pumpAndSettle();
+        expect(repo.asked.length, 30); // page 1 again: nothing new
+      },
+    );
 
     testWidgets('a short menu has no page controls', (tester) async {
       final repo = _Shop([store], Stream.value(const [_latte, _egg]));
@@ -734,6 +825,26 @@ void main() {
       expect(find.text('Open · closes 9:00 PM'), findsOneWidget);
       expect(find.text('Ready in about 15 min'), findsOneWidget);
       expect(find.text('12 Rizal St, Manila'), findsOneWidget);
+    });
+
+    testWidgets('a store that pauses while its page is open says so', (
+      tester,
+    ) async {
+      final stores = StreamController<List<Store>>.broadcast();
+      await tester.pumpWidget(
+        testApp(
+          home: StoreScreen(store: sampleStore()),
+          stores: _LiveShop(stores.stream),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Open · closes 9:00 PM'), findsOneWidget);
+
+      stores.add([sampleStore(paused: true)]);
+      await tester.pumpAndSettle();
+      expect(find.text('Not taking orders right now'), findsOneWidget);
+      expect(find.text('Open · closes 9:00 PM'), findsNothing);
+      await stores.close();
     });
 
     testWidgets('tapping the address opens maps at the pin', (tester) async {

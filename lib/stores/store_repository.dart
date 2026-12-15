@@ -15,12 +15,12 @@ abstract interface class StoreRepository {
   /// Every store, sorted by `order` then name, re-emitted on every change.
   Stream<List<Store>> watchStores();
 
-  /// A store's products, sorted by `order` then name, with their pictures,
-  /// re-emitted on every change.
+  /// A store's products, sorted by `order` then name, re-emitted on every
+  /// change. Pictures are not included: see [Product.imageId] and [image].
   Stream<List<Product>> watchMenu(String storeId);
 
-  /// A picture from `stores/{storeId}/images/{imageId}` (the GCash QR);
-  /// null when it's missing or can't be loaded.
+  /// A picture from `stores/{storeId}/images/{imageId}` (a product's, or the
+  /// GCash QR); null when it's missing or can't be loaded.
   Future<Uint8List?> image(String storeId, String imageId);
 }
 
@@ -94,76 +94,46 @@ class FirestoreStoreRepository implements StoreRepository {
     return _updates.stream;
   }
 
+  /// The menu's words only: each product names its picture by
+  /// [Product.imageId], and the picture is fetched with [image] when the
+  /// product comes on screen. A menu of 200 products costs 200 small
+  /// documents, not 200 pictures.
   @override
   Stream<List<Product>> watchMenu(String storeId) {
     if (storeId.isEmpty) return Stream.value(const []);
-    final store = _stores.doc(storeId);
-    final pictures = <String, Uint8List>{};
-    return store.collection('menu').snapshots().asyncMap((snap) async {
-      final wanted = <String>{for (final d in snap.docs) ?_pictureId(d.data())};
-      final missing = wanted.where((id) => !pictures.containsKey(id)).toList();
-      if (missing.isNotEmpty) await _loadPictures(store, missing, pictures);
-      return [
-        for (final d in snap.docs)
-          Product.fromMap(
-            d.id,
-            d.data(),
-            image: pictures[_pictureId(d.data())],
-          ),
-      ]..sort((a, b) {
-        final byOrder = a.order.compareTo(b.order);
-        return byOrder != 0 ? byOrder : a.name.compareTo(b.name);
-      });
-    });
-  }
-
-  /// The id of the picture a product points at, if any.
-  static String? _pictureId(Map<String, dynamic> data) {
-    final image = data['image'];
-    return image is Map && image['id'] is String ? image['id'] as String : null;
-  }
-
-  /// Fetches pictures into [into]. A few are read one by one; a lot at once
-  /// are cheaper as a single read of the whole folder. A picture that can't
-  /// be read is skipped: the product still shows, just without it.
-  Future<void> _loadPictures(
-    DocumentReference<Map<String, dynamic>> store,
-    List<String> ids,
-    Map<String, Uint8List> into,
-  ) async {
-    void keep(String id, Map<String, dynamic>? data) {
-      final bytes = data?['data'];
-      if (bytes is Blob) into[id] = bytes.bytes;
-    }
-
-    try {
-      if (ids.length > 8) {
-        final all = await store.collection('images').get();
-        for (final d in all.docs) {
-          keep(d.id, d.data());
-        }
-      } else {
-        final docs = await Future.wait(
-          ids.map((id) => store.collection('images').doc(id).get()),
+    return _stores
+        .doc(storeId)
+        .collection('menu')
+        .snapshots()
+        .map(
+          (snap) =>
+              [for (final d in snap.docs) Product.fromMap(d.id, d.data())]
+                ..sort((a, b) {
+                  final byOrder = a.order.compareTo(b.order);
+                  return byOrder != 0 ? byOrder : a.name.compareTo(b.name);
+                }),
         );
-        for (final d in docs) {
-          keep(d.id, d.data());
-        }
-      }
-    } on Object catch (e) {
-      debugPrint('Product pictures failed to load: $e');
-    }
   }
 
   /// Pictures never change once stored (a new one gets a new id), so each
-  /// is fetched once.
+  /// is fetched once; asking again while it is on its way waits for the same
+  /// download.
   final _images = <String, Uint8List>{};
+  final _fetching = <String, Future<Uint8List?>>{};
 
   @override
   Future<Uint8List?> image(String storeId, String imageId) async {
     final key = '$storeId/$imageId';
     if (_images[key] case final bytes?) return bytes;
     if (storeId.isEmpty || imageId.isEmpty) return null;
+    return _fetching[key] ??= _fetch(
+      storeId,
+      imageId,
+      key,
+    ).whenComplete(() => _fetching.remove(key));
+  }
+
+  Future<Uint8List?> _fetch(String storeId, String imageId, String key) async {
     try {
       final snap = await _stores
           .doc(storeId)
@@ -172,7 +142,11 @@ class FirestoreStoreRepository implements StoreRepository {
           .get()
           .timeout(const Duration(seconds: 15));
       final bytes = snap.data()?['data'];
-      if (bytes is Blob) return _images[key] = bytes.bytes;
+      if (bytes is Blob) {
+        // A long visit across many stores keeps only the latest few hundred.
+        if (_images.length >= 300) _images.remove(_images.keys.first);
+        return _images[key] = bytes.bytes;
+      }
     } on Object catch (e) {
       debugPrint('Picture failed to load: $e');
     }

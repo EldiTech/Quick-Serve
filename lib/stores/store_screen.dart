@@ -4,18 +4,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../common/clock.dart';
 import '../device/device_services.dart';
+import '../order/live_store.dart';
 import '../order/order_bar.dart';
 import '../order/product_sheet.dart';
 import '../theme/brand.dart';
 import '../widgets/menu_description.dart';
+import '../widgets/page_controls.dart';
 import '../widgets/paper_backdrop.dart';
 import '../widgets/store_card.dart' show OpenStatusText, categoryIcon;
 import '../widgets/store_tile.dart';
 import 'open_status.dart';
 import 'product_data.dart';
+import 'product_picture.dart';
 import 'search.dart';
 import 'store_data.dart';
 import 'store_repository.dart';
+
+export '../widgets/page_controls.dart' show pageWindow;
 
 /// A store's page: who it is, then its menu (sections of products with
 /// pictures and prices) and the add-ons it offers.
@@ -31,31 +36,16 @@ class StoreScreen extends StatefulWidget {
 /// How many products one page of the menu holds.
 const menuPageSize = 10;
 
-/// The page numbers to show beside the current one: the first, the last and
-/// the neighbours of [page]. A null stands for a gap ("…").
-List<int?> pageWindow(int page, int pages) {
-  final wanted = {
-    1,
-    pages,
-    page - 1,
-    page,
-    page + 1,
-  }.where((n) => n >= 1 && n <= pages).toList()..sort();
-  final out = <int?>[];
-  for (final n in wanted) {
-    if (out.isNotEmpty && n - out.last! > 1) out.add(null);
-    out.add(n);
-  }
-  return out;
-}
-
 /// The main filter's keys. A store with categories has one key per category
 /// (its name, "Food", "Beverages"…); any other store has [_menuTab] for its
 /// whole menu. [_addonsTab] is the add-ons list.
 const _menuTab = '';
 const _addonsTab = '\u0000add-ons';
 
-class _StoreScreenState extends State<StoreScreen> {
+class _StoreScreenState extends State<StoreScreen> with LiveStore<StoreScreen> {
+  @override
+  Store get openedStore => widget.store;
+
   StoreRepository? _repository;
   late Stream<List<Product>> _menu;
   final _scroll = ScrollController();
@@ -127,6 +117,8 @@ class _StoreScreenState extends State<StoreScreen> {
       _repository = repository;
       _menu = repository.watchMenu(widget.store.id);
     }
+    // Pausing, hours, terms and add-ons can change while the page is open.
+    followStore(repository);
   }
 
   void _reload() =>
@@ -134,7 +126,7 @@ class _StoreScreenState extends State<StoreScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final store = widget.store;
+    final store = liveStore;
     final byCategory = store.categories.length > 1;
     // The main filter: Food | Beverages | Add-ons, or Products | Add-ons.
     final tabs = [
@@ -145,9 +137,11 @@ class _StoreScreenState extends State<StoreScreen> {
       if (store.addons.isNotEmpty)
         (_addonsTab, 'Add-ons (${store.addons.length})'),
     ];
+    // The tab chosen, or the first one if the store has since dropped it.
+    final tab = tabs.any((t) => t.$1 == _tab) ? _tab : tabs.first.$1;
     // The menu as the chosen category sees it (the store itself otherwise).
-    final view = byCategory && store.categories.contains(_tab)
-        ? store.forCategory(_tab)
+    final view = byCategory && store.categories.contains(tab)
+        ? store.forCategory(tab)
         : store;
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -186,13 +180,13 @@ class _StoreScreenState extends State<StoreScreen> {
                           padding: EdgeInsets.fromLTRB(side, 8, side, 4),
                           sliver: SliverToBoxAdapter(
                             child: _TabSwitch(
-                              tab: _tab,
+                              tab: tab,
                               tabs: tabs,
                               onChanged: _showTab,
                             ),
                           ),
                         ),
-                      if (_tab == _addonsTab && store.addons.isNotEmpty)
+                      if (tab == _addonsTab && store.addons.isNotEmpty)
                         ..._addonSlivers(store, side)
                       else
                         ..._menuSlivers(context, snap, view, side),
@@ -368,12 +362,18 @@ class _StoreScreenState extends State<StoreScreen> {
       ];
     }
 
-    final pages = math.max(1, (filtered.length / menuPageSize).ceil());
+    final pages = pageCount(filtered.length, menuPageSize);
     final page = _page.clamp(1, pages);
-    final shown = filtered
-        .skip((page - 1) * menuPageSize)
-        .take(menuPageSize)
-        .toList();
+    final shown = pageOf(filtered, page, menuPageSize);
+    // Only this page's pictures are downloaded; the next page's start
+    // coming in the background so "Next" shows them at once.
+    if (page < pages) {
+      prefetchProductPictures(
+        _repository!,
+        store.id,
+        pageOf(filtered, page + 1, menuPageSize),
+      );
+    }
     final rows = _rows(shown);
     return [
       filters,
@@ -381,10 +381,11 @@ class _StoreScreenState extends State<StoreScreen> {
         SliverPadding(
           padding: EdgeInsets.fromLTRB(side, 4, side, 0),
           sliver: SliverToBoxAdapter(
-            child: _Pager(
+            child: PageControls(
               page: page,
               pages: pages,
               total: filtered.length,
+              pageSize: menuPageSize,
               onGo: _goTo,
               top: true,
             ),
@@ -402,7 +403,7 @@ class _StoreScreenState extends State<StoreScreen> {
               onOpen: () => showProductSheet(
                 context,
                 // The whole store: the category view's add-ons are cut down.
-                store: widget.store,
+                store: liveStore,
                 product: product,
                 menuSections: menuSections,
               ),
@@ -414,10 +415,11 @@ class _StoreScreenState extends State<StoreScreen> {
         SliverPadding(
           padding: EdgeInsets.fromLTRB(side, 0, side, 40),
           sliver: SliverToBoxAdapter(
-            child: _Pager(
+            child: PageControls(
               page: page,
               pages: pages,
               total: filtered.length,
+              pageSize: menuPageSize,
               onGo: _goTo,
             ),
           ),
@@ -956,22 +958,17 @@ class _Picture extends StatelessWidget {
         ),
       ),
     );
-    final image = product.image;
     return ClipRRect(
       borderRadius: shape,
       child: SizedBox(
         width: size,
         height: size,
-        child: image == null
-            ? fallback
-            : Image.memory(
-                image,
-                fit: BoxFit.cover,
-                cacheWidth: 234,
-                gaplessPlayback: true,
-                semanticLabel: product.name,
-                errorBuilder: (_, _, _) => fallback,
-              ),
+        child: ProductPicture(
+          storeId: store.id,
+          product: product,
+          placeholder: fallback,
+          cacheWidth: 234,
+        ),
       ),
     );
   }
@@ -1133,269 +1130,6 @@ class _AddonRow extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Page controls. Wide: `‹ 1 … 4 5 ›` with "Page 2 of 5 · Showing 11–20 of 42"
-/// under it. On a phone the numbered row changes length from page to page and
-/// wraps, so the buttons would jump under the thumb; there it is a fixed
-/// stepper instead: `‹  Page 2 of 5  ›`, the arrows never move.
-class _Pager extends StatelessWidget {
-  const _Pager({
-    required this.page,
-    required this.pages,
-    required this.total,
-    required this.onGo,
-    this.top = false,
-  });
-
-  final int page;
-  final int pages;
-  final int total;
-  final ValueChanged<int> onGo;
-
-  /// The copy above the list: its rule goes underneath instead of above.
-  final bool top;
-
-  @override
-  Widget build(BuildContext context) {
-    final first = (page - 1) * menuPageSize + 1;
-    final last = math.min(total, page * menuPageSize);
-    final previous = _RoundButton(
-      tooltip: 'Previous page',
-      onTap: page > 1 ? () => onGo(page - 1) : null,
-      child: const Icon(Icons.chevron_left_rounded, size: 24),
-    );
-    final next = _RoundButton(
-      tooltip: 'Next page',
-      onTap: page < pages ? () => onGo(page + 1) : null,
-      child: const Icon(Icons.chevron_right_rounded, size: 24),
-    );
-    final heading = Brand.text(14, weight: 800, color: Brand.navy);
-    final detail = Brand.text(14, weight: 600, color: Brand.slate);
-    final narrow = MediaQuery.sizeOf(context).width < 520;
-
-    return Semantics(
-      container: true,
-      label: top ? 'Menu pages, top' : 'Menu pages',
-      child: Column(
-        children: [
-          if (!top) const Divider(height: 28),
-          if (narrow)
-            Row(
-              children: [
-                previous,
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    label: 'Page $page of $pages. Choose a page',
-                    excludeSemantics: true,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () async {
-                        final picked = await _choosePage(
-                          context,
-                          page: page,
-                          pages: pages,
-                        );
-                        if (picked != null && picked != page) onGo(picked);
-                      },
-                      child: SizedBox(
-                        height: 48,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Page $page of $pages',
-                                  style: Brand.text(
-                                    17,
-                                    weight: 800,
-                                    color: Brand.navy,
-                                  ),
-                                ),
-                                const SizedBox(width: 2),
-                                const Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 22,
-                                  color: Brand.navy,
-                                ),
-                              ],
-                            ),
-                            Text(
-                              'Showing $first–$last of $total',
-                              style: detail.copyWith(fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                next,
-              ],
-            )
-          else ...[
-            Wrap(
-              alignment: WrapAlignment.center,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                previous,
-                for (final n in pageWindow(page, pages))
-                  if (n == null)
-                    SizedBox(
-                      width: 18,
-                      child: Center(
-                        child: Text(
-                          '…',
-                          style: Brand.text(
-                            18,
-                            weight: 800,
-                            color: Brand.slate,
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    _RoundButton(
-                      tooltip: 'Page $n',
-                      current: n == page,
-                      onTap: n == page ? null : () => onGo(n),
-                      child: Text('$n'),
-                    ),
-                next,
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: 'Page $page of $pages', style: heading),
-                  TextSpan(
-                    text: ' · Showing $first–$last of $total',
-                    style: detail,
-                  ),
-                ],
-              ),
-            ),
-          ],
-          if (top) const Divider(height: 28),
-        ],
-      ),
-    );
-  }
-}
-
-/// "Go to page": every page number in a sheet, the current one filled.
-/// Completes with the page chosen, or null if dismissed.
-Future<int?> _choosePage(
-  BuildContext context, {
-  required int page,
-  required int pages,
-}) {
-  return showModalBottomSheet<int>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (sheet) => SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Go to page',
-            style: Brand.text(22, weight: 800, color: Brand.navy),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'You are on page $page of $pages.',
-            style: Brand.text(15, weight: 600, color: Brand.slate),
-          ),
-          const SizedBox(height: 18),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (var n = 1; n <= pages; n++)
-                _RoundButton(
-                  tooltip: 'Go to page $n',
-                  current: n == page,
-                  onTap: () => Navigator.of(sheet).pop(n),
-                  child: Text('$n'),
-                ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// A round 44-point button: an arrow, or a page number (filled when it is
-/// the current page).
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({
-    required this.tooltip,
-    required this.child,
-    required this.onTap,
-    this.current = false,
-  });
-
-  final String tooltip;
-  final Widget child;
-  final VoidCallback? onTap;
-  final bool current;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    final ink = current
-        ? Brand.paperLight
-        : (enabled ? Brand.navy : Brand.mist);
-    return Semantics(
-      button: true,
-      enabled: enabled || current,
-      selected: current,
-      label: tooltip,
-      excludeSemantics: true,
-      child: Tooltip(
-        message: tooltip,
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Material(
-            color: current ? Brand.navy : Brand.paperLight,
-            shape: CircleBorder(
-              side: BorderSide(
-                color: current
-                    ? Brand.navy
-                    : (enabled ? Brand.mist : Brand.paperDeep),
-                width: 1.5,
-              ),
-            ),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              child: Center(
-                child: DefaultTextStyle(
-                  style: Brand.text(16, weight: 800, color: ink),
-                  child: IconTheme(
-                    data: IconThemeData(color: ink),
-                    child: child,
-                  ),
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );

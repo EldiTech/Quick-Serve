@@ -179,6 +179,12 @@ class FakeOrderRepository implements OrderRepository {
     receipts[orderId] = picture.jpeg;
   }
 
+  /// How many times a receipt was downloaded.
+  var receiptLoads = 0;
+
   @override
-  Future<Uint8List?> receipt(String orderId) async => receipts[orderId];
+  Future<Uint8List?> receipt(String orderId) async {
+    receiptLoads++;
+    return receipts[orderId];
+  }
 }

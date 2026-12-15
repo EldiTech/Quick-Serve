@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../stores/product_data.dart';
 import '../stores/store_repository.dart';
 import '../theme/brand.dart';
+import '../widgets/page_controls.dart';
 import '../widgets/page_parts.dart';
 import 'owner_repository.dart';
 import 'side_parts.dart';
 
 /// The store's menu, live, by section, each item with an Available switch:
 /// off is sold out. A flip shows at once and flips back if it isn't saved.
+/// A long menu comes in pages of [ownerMenuPageSize].
 class MenuSwitches extends StatefulWidget {
   const MenuSwitches({super.key, required this.storeId});
 
@@ -20,7 +22,13 @@ class MenuSwitches extends StatefulWidget {
   State<MenuSwitches> createState() => _MenuSwitchesState();
 }
 
+/// How many items one page of the owner's menu holds.
+const ownerMenuPageSize = 20;
+
 class _MenuSwitchesState extends State<MenuSwitches> {
+  final _scroll = ScrollController();
+  var _page = 1;
+
   StoreRepository? _repository;
   StreamSubscription<List<Product>>? _subscription;
 
@@ -47,12 +55,14 @@ class _MenuSwitchesState extends State<MenuSwitches> {
     if (oldWidget.storeId != widget.storeId) {
       _menu = null;
       _flipped.clear();
+      _page = 1;
       _listen();
     }
   }
 
   @override
   void dispose() {
+    _scroll.dispose();
     unawaited(_subscription?.cancel());
     super.dispose();
   }
@@ -108,15 +118,19 @@ class _MenuSwitchesState extends State<MenuSwitches> {
     final menu = _menu;
     if (menu == null) return const SideNote('Loading the menu…');
     if (menu.isEmpty) return const SideNote('No items on the menu yet.');
-    // Sections in the order their first item comes (the menu arrives in
-    // menu order).
+    final pages = pageCount(menu.length, ownerMenuPageSize);
+    final page = _page.clamp(1, pages);
+    // This page's items, by section, in the order their first item comes
+    // (the menu arrives in menu order). A section split across pages has
+    // its heading on each.
     final sections = <String, List<Product>>{};
-    for (final p in menu) {
+    for (final p in pageOf(menu, page, ownerMenuPageSize)) {
       sections
           .putIfAbsent(p.section.isEmpty ? 'Other' : p.section, () => [])
           .add(p);
     }
     return ListView(
+      controller: _scroll,
       padding: const EdgeInsets.only(bottom: 32),
       children: [
         for (final MapEntry(key: section, value: products)
@@ -146,7 +160,34 @@ class _MenuSwitchesState extends State<MenuSwitches> {
             ),
           ),
         ],
+        if (pages > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: PageControls(
+              page: page,
+              pages: pages,
+              total: menu.length,
+              pageSize: ownerMenuPageSize,
+              label: 'Menu pages',
+              onGo: _goTo,
+            ),
+          ),
       ],
     );
+  }
+
+  void _goTo(int page) {
+    setState(() => _page = page);
+    if (_scroll.hasClients) {
+      unawaited(
+        _scroll.animateTo(
+          0,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? const Duration(milliseconds: 1)
+              : const Duration(milliseconds: 250),
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
   }
 }

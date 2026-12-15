@@ -81,6 +81,18 @@ void main() {
       expect(_riceLine.summary, '');
     });
 
+    test("a choice that already names its group doesn't repeat it", () {
+      expect(choiceLabel(const ChosenOption('Ice', 'No ice', 0)), 'No ice');
+      expect(
+        choiceLabel(const ChosenOption('Sugar', 'Less Sugar', 0)),
+        'Less Sugar',
+      );
+      expect(choiceLabel(const ChosenOption('Sugar', '50%', 0)), '50% sugar');
+      expect(choiceLabel(const ChosenOption('Milk', 'Oat', 0)), 'Oat milk');
+      // A word inside another word isn't the group's name.
+      expect(choiceLabel(const ChosenOption('Ice', 'Juice', 0)), 'Juice ice');
+    });
+
     test('sameAs: same product, options and note', () {
       expect(_latteLine().sameAs(_latteLine(qty: 3)), isTrue);
       expect(_latteLine().sameAs(_riceLine), isFalse);

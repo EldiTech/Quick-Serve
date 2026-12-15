@@ -4,6 +4,21 @@ import '../stores/product_data.dart';
 import '../stores/store_data.dart';
 import 'fit.dart';
 
+/// A choice in words: "50% sugar", "Oat milk"; just the choice when it
+/// already names its group ("No ice", not "No ice ice").
+String choiceLabel(ChosenOption c) {
+  final name = c.name.toLowerCase();
+  final group = c.group.trim().toLowerCase();
+  final named = group
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .any(
+        (w) =>
+            RegExp('(^|[^a-z])${RegExp.escape(w)}(\$|[^a-z])').hasMatch(name),
+      );
+  return named || group.isEmpty ? c.name : '${c.name} $group';
+}
+
 /// Something picked for a line: a size, a choice ("Sugar: 50%") or an
 /// add-on. For a size [price] is the full price; otherwise it's the extra.
 @immutable
@@ -84,7 +99,7 @@ class OrderLine {
   /// Everything chosen, in one line: Large · 50% sugar · Pearls · “less ice”.
   String get summary => [
     ?size?.name,
-    for (final c in choices) '${c.name} ${c.group.toLowerCase()}',
+    for (final c in choices) choiceLabel(c),
     for (final a in addons) a.name,
     if (note.isNotEmpty) '“$note”',
   ].join(' · ');

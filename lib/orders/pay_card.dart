@@ -68,9 +68,7 @@ class _PayCardState extends State<PayCard> {
   }
 
   Future<Uint8List?> _receiptOf(OrderRecord order) {
-    final key =
-        '${order.id}/${order.payment.name}/'
-        '${order.updatedAt?.microsecondsSinceEpoch}';
+    final key = receiptKey(order);
     if (key != _receiptKey) {
       _receiptKey = key;
       _receipt = OrderScope.of(context).receipt(order.id);

@@ -255,6 +255,32 @@ void main() {
       expect(cart(tester).draft!.lines, hasLength(2));
     });
 
+    testWidgets('an item already at the most per line: counts only what fit', (
+      tester,
+    ) async {
+      final full = OrderDraft(
+        storeId: 'drip-and-co',
+        storeName: 'Drip & Co',
+        lines: const [
+          OrderLine(
+            id: 'x',
+            productId: 'latte',
+            name: 'Iced Latte',
+            basePrice: 98,
+            qty: maxQty,
+          ),
+        ],
+      );
+      await open(tester, savedCart: jsonEncode(full.toJson()));
+      await tester.tap(find.text('Order again'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Added 1 item. Left out: Iced Latte (your order is full).'),
+        findsOneWidget,
+      );
+      expect(cart(tester).draft!.count, maxQty + 1);
+    });
+
     testWidgets('everything sold out: says so, the cart stays as it was', (
       tester,
     ) async {

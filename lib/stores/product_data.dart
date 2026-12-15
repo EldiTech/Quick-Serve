@@ -61,6 +61,7 @@ class Product {
     this.available = true,
     this.order = 0,
     this.image,
+    this.imageId,
     this.choiceGroups = const [],
   });
 
@@ -110,11 +111,19 @@ class Product {
       available: data['available'] != false,
       order: _int(data['order']),
       image: image,
+      imageId: _pictureId(data['image']),
       choiceGroups: [
         for (final g in (groups is List ? groups : const []))
           if (g is Map && g['name'] != 'Size') ?_choiceGroup(g),
       ],
     );
+  }
+
+  /// The id of the picture in `images/{id}`, if the product has one.
+  static String? _pictureId(Object? image) {
+    if (image is! Map) return null;
+    final id = image['id'];
+    return id is String && id.isNotEmpty ? id : null;
   }
 
   static ChoiceGroup? _choiceGroup(Map g) {
@@ -152,7 +161,14 @@ class Product {
   final List<ProductSize> sizes;
   final bool available;
   final int order;
+
+  /// The picture, when it is already in hand (tests, previews). The live
+  /// menu leaves it empty and names it by [imageId] instead, so a picture is
+  /// downloaded only when its product is on screen.
   final Uint8List? image;
+
+  /// The picture in `stores/{storeId}/images/{imageId}`, or null for none.
+  final String? imageId;
 
   /// Choices other than Size (Sugar, Ice…), in the order the store set.
   final List<ChoiceGroup> choiceGroups;

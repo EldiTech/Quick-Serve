@@ -99,7 +99,7 @@ class HomeScreen extends StatelessWidget {
                 _Nudge(
                   icon: Icons.lock_rounded,
                   title: 'Log in for faster checkout',
-                  body: 'Save your orders and favourite stores.',
+                  body: 'Order ahead and follow your orders live.',
                   action: 'Log in',
                   onAction: onOpenAccount,
                 )

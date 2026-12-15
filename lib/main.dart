@@ -47,7 +47,7 @@ Future<void> main() async {
 
 /// Loads the icon font now, behind the launch screen. Nothing before the
 /// bottom bar shows an icon, so otherwise the font would load in the frame
-/// that opens the app shell, holding up "Order now" by about 15 ms.
+/// that opens the app shell, holding up the hand-off to Home by about 15 ms.
 void _loadIconFont() {
   const icon = Icons.home_outlined;
   TextPainter(

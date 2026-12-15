@@ -121,7 +121,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Save your orders and favourite stores.',
+                        'Order ahead and follow your orders live.',
                         textAlign: TextAlign.center,
                         style: Brand.text(
                           17,

@@ -39,6 +39,7 @@ Future<void> _openTab(
   required FakeOwnerRepository owners,
   Store? store,
   FakeDeviceServices? device,
+  List<Product> menu = _menu,
 }) async {
   await tester.binding.setSurfaceSize(const Size(500, 2400));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -49,7 +50,7 @@ Future<void> _openTab(
       device: device,
       stores: FakeStoreRepository(
         stores: [store ?? sampleStore()],
-        menus: {'drip-and-co': _menu},
+        menus: {'drip-and-co': menu},
         images: {'drip-and-co/qr1': tinyJpeg()},
       ),
     ),
@@ -112,6 +113,42 @@ void main() {
       expect(find.text('Available'), findsNWidgets(3));
       expect(_isOn(tester, 'Iced Latte'), isTrue);
       expect(_isOn(tester, 'Chicken Rice'), isFalse);
+    });
+
+    testWidgets('a long menu comes in pages of 20', (tester) async {
+      await _openTab(
+        tester,
+        'Menu',
+        owners: FakeOwnerRepository(),
+        menu: [
+          for (var i = 1; i <= 25; i++)
+            Product(
+              id: 'p$i',
+              name: 'Item ${i.toString().padLeft(2, '0')}',
+              price: 50,
+              section: i <= 18 ? 'Coffee' : 'Meals',
+              order: i,
+            ),
+        ],
+      );
+
+      expect(_switch('Item 01'), findsOneWidget);
+      expect(_switch('Item 20'), findsOneWidget);
+      expect(_switch('Item 21'), findsNothing);
+      expect(find.textContaining('Showing 1–20 of 25'), findsOneWidget);
+
+      await _tap(tester, find.byTooltip('Next page'));
+      expect(_switch('Item 21'), findsOneWidget);
+      expect(_switch('Item 01'), findsNothing);
+      // Meals runs over the break: its heading is on both pages.
+      expect(_heading('Meals'), findsOneWidget);
+      expect(_heading('Coffee'), findsNothing);
+      expect(find.textContaining('Showing 21–25 of 25'), findsOneWidget);
+    });
+
+    testWidgets('a short menu has no page controls', (tester) async {
+      await _openTab(tester, 'Menu', owners: FakeOwnerRepository());
+      expect(find.byTooltip('Next page'), findsNothing);
     });
 
     testWidgets('switching Iced Latte off saves it as sold out', (

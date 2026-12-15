@@ -262,6 +262,15 @@ class OrderRecord {
   };
 }
 
+/// Which receipt [order] has: it changes only while the order is sent (a
+/// receipt sent again after "Payment not found"), so any change then asks
+/// for it again; once the store has moved the order on, the receipt can't
+/// change (firestore.rules), so status steps don't download it again.
+String receiptKey(OrderRecord order) => order.status == OrderStatus.sent
+    ? '${order.id}/${order.payment.name}/'
+          '${order.updatedAt?.microsecondsSinceEpoch}'
+    : '${order.id}/settled';
+
 /// The order still has [seen]'s status and payment state: nobody else has
 /// moved it since.
 bool stillAsSeen(OrderRecord seen, OrderRecord current) =>

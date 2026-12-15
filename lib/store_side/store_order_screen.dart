@@ -298,9 +298,7 @@ class _ReceiptState extends State<_Receipt> {
   Future<Uint8List?>? _receipt;
 
   Future<Uint8List?> _receiptOf(OrderRecord order, {bool again = false}) {
-    final key =
-        '${order.id}/${order.payment.name}/'
-        '${order.updatedAt?.microsecondsSinceEpoch}';
+    final key = receiptKey(order);
     if (again || key != _key) {
       _key = key;
       _receipt = OrderScope.of(context).receipt(order.id);

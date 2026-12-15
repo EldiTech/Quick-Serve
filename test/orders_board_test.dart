@@ -364,6 +364,27 @@ void main() {
       },
     );
 
+    testWidgets(
+      'once paid, moving the order along keeps the receipt (no new download)',
+      (tester) async {
+        var now = _nineAm;
+        final orders = FakeOrderRepository(
+          clock: () => now = now.add(const Duration(minutes: 1)),
+        )..put('o1', _paid('confirmed', updatedAt: _nineAm));
+        orders.receipts['o1'] = tinyJpeg();
+        await _openBoard(tester, orders);
+        await _openOrder(tester, 'o1');
+        expect(find.byType(Image), findsOneWidget);
+        final loads = orders.receiptLoads;
+
+        await _press(tester, 'Start preparing');
+        await _press(tester, 'Ready for pickup');
+        expect(_status(orders, 'o1'), 'ready');
+        expect(orders.receiptLoads, loads);
+        expect(find.byType(Image), findsOneWidget);
+      },
+    );
+
     testWidgets('waiting for a payment, the store can only decline', (
       tester,
     ) async {

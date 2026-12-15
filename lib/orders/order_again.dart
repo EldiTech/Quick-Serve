@@ -144,13 +144,18 @@ Future<void> orderAgain(
     );
     if (!start) return;
     cart.startNew(store, lines.first);
-    added += lines.first.qty;
+    added += cart.draft?.count ?? 0;
     lines = lines.sublist(1);
   }
   for (final line in lines) {
     if (cart.canAdd(line)) {
+      // Counted as it lands: a line already at the most per line takes
+      // fewer, or none.
+      final before = cart.draft?.count ?? 0;
       cart.add(store, line);
-      added += line.qty;
+      final fitted = (cart.draft?.count ?? 0) - before;
+      added += fitted;
+      if (fitted == 0) leftOut.add((line.name, LeftOutReason.full));
     } else {
       leftOut.add((line.name, LeftOutReason.full));
     }

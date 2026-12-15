@@ -335,6 +335,29 @@ void main() {
     expect(_cart(tester).draft, isNull);
   });
 
+  testWidgets("a store that pauses after a failed send: Try again can't send", (
+    tester,
+  ) async {
+    final stores = StreamController<List<Store>>.broadcast();
+    final world = await _open(tester, stores: stores.stream);
+    world.orders.failNext = 1;
+    await _tapPlace(tester);
+    expect(find.text(notSentMessage), findsOneWidget);
+
+    stores.add([_store(paused: true)]);
+    await tester.pumpAndSettle();
+    expect(
+      find.text("Drip & Co isn't taking orders right now."),
+      findsOneWidget,
+    );
+    final retry = find.widgetWithText(TextButton, 'Try again');
+    if (retry.evaluate().isNotEmpty) {
+      expect(tester.widget<TextButton>(retry).onPressed, isNull);
+    }
+    expect(world.orders.calls, 1);
+    await stores.close();
+  });
+
   testWidgets('the sent order is ASAP, at the total on screen', (tester) async {
     final world = await _open(tester);
     await _tapPlace(tester);
