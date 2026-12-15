@@ -9,6 +9,7 @@ import '../stores/store_data.dart';
 import '../stores/store_repository.dart';
 import '../theme/brand.dart';
 import '../widgets/page_parts.dart';
+import '../widgets/plate_loader.dart';
 import 'order_again.dart';
 import 'order_parts.dart';
 import 'pay_card.dart';
@@ -439,17 +440,14 @@ class _Note extends StatelessWidget {
   );
 }
 
-/// Before the order first arrives: still words, no spinner.
+/// Before the order first arrives: the brand's plate over today's words
+/// (the plate only if the wait passes a moment).
 class _Waiting extends StatelessWidget {
   const _Waiting();
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Text(
-      'Loading your order…',
-      style: Brand.text(16, weight: 700, color: Brand.slate),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      const WaitingState(text: 'Loading your order…');
 }
 
 class _Problem extends StatelessWidget {

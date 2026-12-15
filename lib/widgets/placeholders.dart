@@ -137,3 +137,103 @@ class _ProductRowBones extends StatelessWidget {
     ),
   );
 }
+
+/// A list of orders while it loads: rows shaped like an order's (the code
+/// and store, the details, the status chip under them) in the Orders list's
+/// card.
+class OrderRowsSkeleton extends StatelessWidget {
+  const OrderRowsSkeleton({super.key, this.rows = 3});
+
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: Shimmer(
+      child: SoftCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (var i = 0; i < rows; i++) ...[
+              if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+              const _OrderRowBones(),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _OrderRowBones extends StatelessWidget {
+  const _OrderRowBones();
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 64),
+    child: const Padding(
+      padding: EdgeInsets.fromLTRB(16, 12, 8, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Bone(width: 170, height: 16),
+          SizedBox(height: 8),
+          Bone(width: 120, height: 12),
+          SizedBox(height: 6),
+          Bone(width: 90, height: 12),
+          SizedBox(height: 10),
+          Bone(width: 64, height: 24, radius: 12),
+        ],
+      ),
+    ),
+  );
+}
+
+/// A QR code while its picture loads: the three corner squares and a few
+/// small blocks, [size] square.
+class QrSkeleton extends StatelessWidget {
+  const QrSkeleton({super.key, this.size = 196});
+
+  final double size;
+
+  /// Where the small blocks sit, as fractions of [size], clear of the
+  /// corner squares.
+  static const _blocks = [
+    (0.40, 0.04),
+    (0.40, 0.20),
+    (0.04, 0.40),
+    (0.24, 0.44),
+    (0.46, 0.46),
+    (0.70, 0.40),
+    (0.86, 0.52),
+    (0.44, 0.70),
+    (0.62, 0.66),
+    (0.78, 0.80),
+    (0.56, 0.86),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final corner = size * 0.28;
+    final block = size * 0.11;
+    final finder = Bone(width: corner, height: corner, radius: corner * 0.2);
+    return Shimmer(
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          children: [
+            Positioned(left: 0, top: 0, child: finder),
+            Positioned(right: 0, top: 0, child: finder),
+            Positioned(left: 0, bottom: 0, child: finder),
+            for (final (x, y) in _blocks)
+              Positioned(
+                left: x * size,
+                top: y * size,
+                child: Bone(width: block, height: block, radius: block * 0.25),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

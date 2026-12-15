@@ -10,6 +10,7 @@ import '../stores/store_data.dart';
 import '../stores/store_repository.dart';
 import '../theme/brand.dart';
 import '../widgets/page_parts.dart';
+import '../widgets/placeholders.dart';
 
 /// A GCash reference number: up to 13 digits.
 final _refPattern = RegExp(r'^\d{1,13}$');
@@ -247,14 +248,45 @@ class _PayCardState extends State<PayCard> {
                 ),
               );
             }
+            if (snap.connectionState != ConnectionState.done) {
+              // A QR-shaped placeholder, today's words on a pill over it.
+              return SizedBox.square(
+                dimension: 220,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const QrSkeleton(size: 220),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Brand.paperLight,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        child: Text(
+                          'Loading QR…',
+                          textAlign: TextAlign.center,
+                          style: Brand.text(
+                            14,
+                            weight: 700,
+                            color: Brand.slate,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
             return SizedBox(
               width: 220,
-              height: snap.connectionState == ConnectionState.done ? 72 : 220,
+              height: 72,
               child: Center(
                 child: Text(
-                  snap.connectionState == ConnectionState.done
-                      ? "Couldn't load the QR. Use Copy number instead."
-                      : 'Loading QR…',
+                  "Couldn't load the QR. Use Copy number instead.",
                   textAlign: TextAlign.center,
                   style: Brand.text(14, weight: 700, color: Brand.slate),
                 ),

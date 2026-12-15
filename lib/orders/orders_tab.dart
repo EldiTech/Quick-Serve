@@ -7,6 +7,7 @@ import '../order/order_repository.dart';
 import '../shell/app_shell.dart';
 import '../theme/brand.dart';
 import '../widgets/page_parts.dart';
+import '../widgets/placeholders.dart';
 import 'order_row.dart';
 import 'order_track_screen.dart';
 
@@ -86,7 +87,13 @@ class _MyOrdersState extends State<_MyOrders> {
         }
         final orders = snap.data;
         if (orders == null) {
-          return const _Page(children: [_Line('Loading your orders…')]);
+          return const _Page(
+            children: [
+              _Line('Loading your orders…'),
+              SizedBox(height: 12),
+              OrderRowsSkeleton(),
+            ],
+          );
         }
         if (orders.isEmpty) return const _Page(children: [_NoOrders()]);
         final now = ClockScope.nowOf(context);
