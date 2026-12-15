@@ -35,9 +35,23 @@ class ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   bool _still = false;
   bool _ready = false;
 
+  /// Whether anything is painted yet: the whole placeholder (its cards and
+  /// dividers too) waits for the delay, not just the bones.
+  bool _painted = false;
+
   /// Whether the bones are showing: false during the first
   /// [BrandMotion.placeholderDelay].
   bool get showing => _clock.value >= _shownAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock.addListener(_showOnce);
+  }
+
+  void _showOnce() {
+    if (!_painted && showing) setState(() => _painted = true);
+  }
 
   /// Where the light is across each bone, from 0 (just left of it) to 1
   /// (just past its right edge); null while hidden, once the loading cap
@@ -76,8 +90,11 @@ class ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) => _ShimmerScope(
     state: this,
-    child: RepaintBoundary(
-      child: IgnorePointer(child: ExcludeSemantics(child: widget.child)),
+    child: Visibility.maintain(
+      visible: _painted,
+      child: RepaintBoundary(
+        child: IgnorePointer(child: ExcludeSemantics(child: widget.child)),
+      ),
     ),
   );
 }

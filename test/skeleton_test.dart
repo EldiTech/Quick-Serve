@@ -20,7 +20,36 @@ Widget bones({bool reduce = false}) => testApp(
   ),
 );
 
+/// Counts how often it is painted.
+class _CountingPainter extends CustomPainter {
+  int paints = 0;
+
+  @override
+  void paint(Canvas canvas, Size size) => paints++;
+
+  @override
+  bool shouldRepaint(_CountingPainter old) => false;
+}
+
 void main() {
+  testWidgets(
+    'nothing in a placeholder is painted before the delay, not even its card',
+    (tester) async {
+      final card = _CountingPainter();
+      await tester.pumpWidget(
+        testApp(
+          home: Shimmer(
+            child: CustomPaint(painter: card, size: const Size(120, 40)),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(card.paints, 0);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(card.paints, greaterThan(0));
+    },
+  );
+
   testWidgets(
     'bones stay hidden for the first 150 ms, then show with a moving light',
     (tester) async {
