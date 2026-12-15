@@ -8,6 +8,8 @@ import '../stores/store_data.dart';
 import '../stores/store_repository.dart';
 import '../theme/brand.dart';
 import '../widgets/page_parts.dart';
+import '../widgets/placeholders.dart';
+import '../widgets/plate_loader.dart';
 import 'owner_repository.dart';
 import 'side_parts.dart';
 
@@ -209,11 +211,9 @@ class _StoreSettingsState extends State<StoreSettings> {
   Widget build(BuildContext context) {
     final store = _store;
     if (store == null) {
-      return SideNote(
-        _loaded
-            ? "This store isn't in QuickServe right now."
-            : 'Loading your store…',
-      );
+      return _loaded
+          ? const SideNote("This store isn't in QuickServe right now.")
+          : const WaitingState(text: 'Loading your store…');
     }
     final error = Theme.of(context).colorScheme.error;
     TextStyle errorStyle() => Brand.text(14, weight: 700, color: error);
@@ -317,7 +317,15 @@ class _StoreSettingsState extends State<StoreSettings> {
       future: _savedQrOf(store.id, gcash),
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
-          return const _QrBox(child: Text('Loading QR…'));
+          return const _QrBox(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                QrSkeleton(size: _qrSide - 24),
+                Text('Loading QR…'),
+              ],
+            ),
+          );
         }
         final saved = snap.data;
         return saved == null

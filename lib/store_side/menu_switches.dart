@@ -7,6 +7,7 @@ import '../stores/store_repository.dart';
 import '../theme/brand.dart';
 import '../widgets/page_controls.dart';
 import '../widgets/page_parts.dart';
+import '../widgets/placeholders.dart';
 import 'owner_repository.dart';
 import 'side_parts.dart';
 
@@ -116,7 +117,12 @@ class _MenuSwitchesState extends State<MenuSwitches> {
       );
     }
     final menu = _menu;
-    if (menu == null) return const SideNote('Loading the menu…');
+    if (menu == null) {
+      return const SideLoading(
+        text: 'Loading the menu…',
+        placeholder: SwitchRowsSkeleton(),
+      );
+    }
     if (menu.isEmpty) return const SideNote('No items on the menu yet.');
     final pages = pageCount(menu.length, ownerMenuPageSize);
     final page = _page.clamp(1, pages);

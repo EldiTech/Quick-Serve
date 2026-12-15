@@ -12,6 +12,7 @@ import '../orders/order_parts.dart';
 import '../stores/product_data.dart';
 import '../theme/brand.dart';
 import '../widgets/page_parts.dart';
+import '../widgets/placeholders.dart';
 import 'side_parts.dart';
 import 'store_order_screen.dart';
 
@@ -139,7 +140,12 @@ class _OrdersBoardState extends State<OrdersBoard> {
         onRetry: _retry,
       );
     }
-    if (orders == null) return const SideNote('Loading orders…');
+    if (orders == null) {
+      return const SideLoading(
+        text: 'Loading orders…',
+        placeholder: OrderRowsSkeleton(),
+      );
+    }
     if (orders.isEmpty) {
       return const SideNote(
         'No orders right now. New orders ring while this screen is open.',

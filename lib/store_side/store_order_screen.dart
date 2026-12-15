@@ -11,6 +11,7 @@ import '../orders/order_parts.dart';
 import '../stores/product_data.dart';
 import '../theme/brand.dart';
 import '../widgets/page_parts.dart';
+import '../widgets/plate_loader.dart';
 import 'reason_sheet.dart';
 import 'side_parts.dart';
 
@@ -106,7 +107,7 @@ class _StoreOrderScreenState extends State<StoreOrderScreen> {
           }
           if (order == null) {
             return snap.connectionState == ConnectionState.waiting
-                ? const SideNote('Loading the order…')
+                ? const WaitingState(text: 'Loading the order…')
                 : _problem;
           }
           return _OrderDetails(

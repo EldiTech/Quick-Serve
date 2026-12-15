@@ -237,3 +237,38 @@ class QrSkeleton extends StatelessWidget {
     );
   }
 }
+
+/// The store's menu switches while they load: rows with a name and, on the
+/// right, a switch, in one card.
+class SwitchRowsSkeleton extends StatelessWidget {
+  const SwitchRowsSkeleton({super.key, this.rows = 6});
+
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 20),
+    child: Shimmer(
+      child: SoftCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (var i = 0; i < rows; i++) ...[
+              if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Row(
+                  children: [
+                    Bone(width: 160, height: 16),
+                    Spacer(),
+                    Bone(width: 52, height: 32, radius: 16),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}

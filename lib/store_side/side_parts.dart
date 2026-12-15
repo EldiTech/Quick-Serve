@@ -62,3 +62,17 @@ class SideProblem extends StatelessWidget {
     ),
   );
 }
+
+/// A list's wait: today's [text], then [placeholder] shaped like the list.
+class SideLoading extends StatelessWidget {
+  const SideLoading({super.key, required this.text, required this.placeholder});
+
+  final String text;
+  final Widget placeholder;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.only(bottom: 32),
+    children: [SideNote(text), const SizedBox(height: 12), placeholder],
+  );
+}
