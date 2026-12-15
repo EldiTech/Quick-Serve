@@ -1,5 +1,5 @@
 // The Menu tab: every item with an Available / Sold out switch, live, by
-// section. A port of the app's lib/store_side/menu_switches.dart.
+// section, 20 to a page. A port of the app's lib/store_side/menu_switches.dart.
 
 import {
   collection, doc, onSnapshot,
@@ -8,6 +8,10 @@ import { saveFields } from './save.js';
 import { menuGroups } from '../lib/owner-menu.js';
 import { pesos, NOT_SAVED } from '../lib/orders.js';
 import { h, show, icon } from '../lib/dom.js';
+import { renderPager, clampPage, pageOfGroups } from '../lib/pager.js';
+
+/** How many items one page of the menu holds. */
+export const MENU_PER_PAGE = 20;
 
 export function mountMenu(el, ctx) {
   const { db, storeId } = ctx;
@@ -17,6 +21,7 @@ export function mountMenu(el, ctx) {
   const failed = new Set();  // ids whose last flip wasn't saved
   const attempts = new Map(); // id -> flips tried, so a late answer can tell it's the latest
   let sectionOrder = [];
+  let page = 1;
 
   const searchInput = h('input', {
     class: 'input search__input', type: 'search', placeholder: 'Find an item', autocomplete: 'off', 'aria-label': 'Find an item',
@@ -24,8 +29,19 @@ export function mountMenu(el, ctx) {
   const tools = h('div', { class: 'board__tools', role: 'search' },
     h('label', { class: 'search board__search' }, icon('search', 'search__icon'), searchInput));
   const body = h('div');
-  el.replaceChildren(tools, body);
-  searchInput.addEventListener('input', render);
+  const pager = h('nav', { class: 'pager', 'aria-label': 'Menu pages', hidden: true });
+  el.replaceChildren(tools, body, pager);
+  // A new search starts again from the first page.
+  searchInput.addEventListener('input', () => { page = 1; render(); });
+
+  function goTo(n) {
+    page = n;
+    render();
+    // Back to the top of the list, and the keyboard with it.
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    tools.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    body.querySelector('.menu-row input')?.focus({ preventScroll: true });
+  }
 
   let stop = null;
   function listen() {
@@ -93,6 +109,7 @@ export function mountMenu(el, ctx) {
   function render() {
     const focusedId = document.activeElement?.closest?.('.menu-row')?.dataset.id;
     show(tools, !!items?.length && !error);
+    show(pager, false);
     if (error) {
       body.replaceChildren(h('div', { class: 'state-card board__problem' },
         h('p', { class: 'state-card__title' }, "Couldn't load the menu. Check your connection."),
@@ -108,9 +125,14 @@ export function mountMenu(el, ctx) {
       body.replaceChildren(h('div', { class: 'empty board__empty' }, h('p', { class: 'empty__text' }, 'No items with that name.')));
       return;
     }
-    body.replaceChildren(h('div', { class: 'menu-groups' }, groups.map((g) => h('section', { class: 'menu-group', 'aria-label': g.section },
-      h('h2', { class: 'board__title' }, g.section, h('span', { class: 'board__count' }, String(g.items.length))),
+    // One page at a time; a section split across pages has its heading on
+    // each, with the whole section's count.
+    const count = groups.reduce((n, g) => n + g.items.length, 0);
+    page = clampPage(page, count, MENU_PER_PAGE);
+    body.replaceChildren(h('div', { class: 'menu-groups' }, pageOfGroups(groups, page, MENU_PER_PAGE).map((g) => h('section', { class: 'menu-group', 'aria-label': g.section },
+      h('h2', { class: 'board__title' }, g.section, h('span', { class: 'board__count' }, String(g.total))),
       h('ul', { class: 'menu-list' }, g.items.map(row))))));
+    renderPager(pager, null, count, page, MENU_PER_PAGE, 'item', goTo);
     if (focusedId) body.querySelector(`.menu-row[data-id="${CSS.escape(focusedId)}"] input`)?.focus();
   }
 

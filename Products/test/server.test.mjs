@@ -74,6 +74,13 @@ test('private files stay private', async () => {
   }
 });
 
+test('private files stay private however the address is spelled (Windows ignores case)', async () => {
+  for (const path of ['/TOOLS/serve.mjs', '/Tools/publish-apk.mjs', '/readme.md', '/Test/server.test.mjs', '/tools./serve.mjs',
+    '/tools::$INDEX_ALLOCATION/serve.mjs', '/README.md::$DATA']) {
+    assert.equal((await get(path)).status, 404, path);
+  }
+});
+
 test('the public Firebase settings are served as a script', async () => {
   const res = await get('/js/firebase/firebase-public.js');
   assert.equal(res.status, 200);

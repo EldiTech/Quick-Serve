@@ -105,14 +105,34 @@ test('item lines and money', () => {
   const it = o.orderOf('x', { items: [{ name: 'Latte', qty: 2, size: { name: 'Large', price: 20 },
     choices: [{ group: 'Milk', name: 'Oat', price: 0 }], addons: [{ group: 'Add-ons', name: 'Extra shot', price: 30 }],
     note: 'less ice', lineTotal: 340 }] }).items[0];
-  assert.equal(o.itemLine(it), '2 × Latte · Large · Oat · + Extra shot');
+  assert.equal(o.itemLine(it), '2 × Latte · Large · Oat milk · + Extra shot');
   assert.equal(o.pesos(1240), '₱1,240');
   assert.equal(o.itemCount(1), '1 item');
   assert.equal(o.itemCount(3), '3 items');
+});
+
+test('a choice names its group, unless it already does (as the app words it)', () => {
+  assert.equal(o.choiceLabel({ group: 'Sugar', name: '50%' }), '50% sugar');
+  assert.equal(o.choiceLabel({ group: 'Ice', name: 'No ice' }), 'No ice');
+  assert.equal(o.choiceLabel({ group: 'Sugar level', name: 'Less Sugar' }), 'Less Sugar');
+  assert.equal(o.choiceLabel({ group: 'Ice', name: 'Juice' }), 'Juice ice');
+  assert.equal(o.choiceLabel({ group: '', name: 'Hot' }), 'Hot');
 });
 
 test('a card shows the code and name, or just the code when there is no name', () => {
   assert.equal(o.cardTitle(order('o1')), 'P034 · Ana Santos');
   assert.equal(o.cardTitle(order('o1', { customer: { name: '   ', phone: '' } })), 'P034');
   assert.equal(o.cardTitle(o.orderOf('o1', {})), 'P034');
+});
+
+test('the receipt is loaded again while the order is sent, not for later status steps', () => {
+  const sent = (state, iso) => order('o1', { payment: { state }, updatedAt: at(iso) });
+  // A receipt sent again after "Payment not found": a new key each time.
+  const first = o.receiptKey(sent('checking', '2026-12-14T01:00:00Z'));
+  const again = o.receiptKey(sent('checking', '2026-12-14T01:05:00Z'));
+  assert.notEqual(first, again);
+  // Paid and moving along: the receipt can't change, so one key.
+  const paid = (status, iso) => order('o1', { status, payment: { state: 'received' }, updatedAt: at(iso) });
+  assert.equal(o.receiptKey(paid('confirmed', '2026-12-14T01:10:00Z')), o.receiptKey(paid('ready', '2026-12-14T01:30:00Z')));
+  assert.notEqual(o.receiptKey(paid('ready', '2026-12-14T01:30:00Z')), first);
 });

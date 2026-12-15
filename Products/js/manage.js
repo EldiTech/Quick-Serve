@@ -29,6 +29,7 @@ import {
   formGroup, pricingOf,
 } from './lib/choices.js';
 import { accountMessage } from './lib/account-errors.js';
+import { renderPager, clampPage } from './lib/pager.js';
 import { parsePin, pinText, newInviteCode, inviteDoc } from './lib/details.js';
 
 const app = initializeApp(firebaseConfig);
@@ -110,7 +111,6 @@ function fillSelect(select, choices, wanted) {
   return select.value;
 }
 
-const clampPage = (page, total, size) => Math.min(Math.max(1, page), Math.max(1, Math.ceil(total / size)));
 
 /** Rejects with code "timeout" if [promise] takes longer than [ms]. */
 function withTimeout(promise, ms) {
@@ -698,53 +698,7 @@ function keepFocus(render) {
 
 // ================================================================ pagination
 
-/** Fills the pager under a list (and the small one above it). Hidden when one page is enough. */
-function renderPager(nav, top, total, page, size, noun, onGo) {
-  const pages = Math.max(1, Math.ceil(total / size));
-  show(nav, pages > 1);
-  show(top, pages > 1);
-  if (pages <= 1) { nav.replaceChildren(); top.replaceChildren(); return; }
-
-  const first = (page - 1) * size + 1;
-  const last = Math.min(total, page * size);
-  const step = (dir, to) => h('button', {
-    class: 'pager__step', type: 'button', disabled: dir === 'prev' ? page <= 1 : page >= pages,
-    'aria-label': dir === 'prev' ? 'Previous page' : 'Next page', onclick: () => onGo(to),
-  }, dir === 'prev' ? icon('chevron-left') : null, h('span', {}, dir === 'prev' ? 'Previous' : 'Next'), dir === 'next' ? icon('chevron-right') : null);
-
-  const numbers = h('div', { class: 'pager__pages' });
-  for (const n of pageNumbers(page, pages)) {
-    if (n === '…') { numbers.append(h('span', { class: 'pager__gap', 'aria-hidden': 'true' }, '…')); continue; }
-    numbers.append(h('button', {
-      class: 'pager__num', type: 'button', 'aria-label': `Page ${n}`,
-      'aria-current': n === page ? 'page' : null, onclick: () => { if (n !== page) onGo(n); },
-    }, String(n)));
-  }
-  // On a phone: a fixed "Page 2 of 5" picker between the arrows, so nothing jumps about.
-  const select = h('select', { class: 'input select', 'aria-label': 'Go to page', onchange: (e) => onGo(Number(e.target.value)) },
-    Array.from({ length: pages }, (_, i) => new Option(`Page ${i + 1} of ${pages}`, String(i + 1), false, i + 1 === page)));
-
-  nav.replaceChildren(
-    h('p', { class: 'pager__summary' }, 'Showing ', h('b', {}, `${first}–${last}`), ` of ${plural(total, noun)}`),
-    h('div', { class: 'pager__controls' }, step('prev', page - 1), numbers, h('label', { class: 'pager__select' }, select), step('next', page + 1)));
-
-  top.replaceChildren(
-    h('button', { class: 'icon-btn', type: 'button', disabled: page <= 1, 'aria-label': 'Previous page', onclick: () => onGo(page - 1) }, icon('chevron-left')),
-    h('span', {}, `Page ${page} of ${pages}`),
-    h('button', { class: 'icon-btn', type: 'button', disabled: page >= pages, 'aria-label': 'Next page', onclick: () => onGo(page + 1) }, icon('chevron-right')));
-}
-
-/** The page numbers to show: first, last, and the ones around the current. */
-function pageNumbers(page, pages) {
-  const wanted = new Set([1, pages, page - 1, page, page + 1]);
-  const list = [...wanted].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
-  const out = [];
-  for (const n of list) {
-    if (out.length && n - out[out.length - 1] > 1) out.push('…');
-    out.push(n);
-  }
-  return out;
-}
+// renderPager and pageNumbers: js/lib/pager.js
 
 // ================================================================ one store
 

@@ -25,8 +25,11 @@ const types = {
   '.json': 'application/json; charset=utf-8',
   '.apk': 'application/vnd.android.package-archive',
 };
-// Never served: the dev tools, notes, and the tests.
-const hidden = new Set(['tools', 'README.md', 'test']);
+// Never served: the dev tools, notes, and the tests. Compared in lower case
+// and without trailing dots or spaces, because Windows opens "TOOLS" or
+// "tools." as "tools".
+const hidden = new Set(['tools', 'readme.md', 'test']);
+const isHidden = (segment) => hidden.has(segment.replace(/[. ]+$/, '').toLowerCase());
 
 const isFile = (file) => stat(file).then((s) => s.isFile(), () => false);
 
@@ -43,7 +46,9 @@ createServer(async (req, res) => {
     }
     if (path === '/') path = '/index.html';
     let file = normalize(join(root, path));
-    if (!file.startsWith(root) || hidden.has(file.slice(root.length).split(sep)[0])) {
+    // No site file has a colon in its name; on Windows "tools::$INDEX_ALLOCATION"
+    // would open the tools folder by another name.
+    if (path.includes(':') || !file.startsWith(root) || isHidden(file.slice(root.length).split(sep)[0])) {
       res.writeHead(404).end('Not found');
       return;
     }

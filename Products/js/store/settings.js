@@ -137,8 +137,12 @@ export function mountSettings(el, ctx) {
     };
     try {
       await saveFields(db, storeRef, { prepMinutes: p, leadDays: l }, late);
-      timingDirty = false;
-      timingStatus.set('Saved');
+      // Edited while it saved: keep the edits (the live store mustn't
+      // overwrite them) and don't call them saved.
+      if (attempt === timingAttempts) {
+        timingDirty = false;
+        timingStatus.set('Saved');
+      }
     } catch {
       timingStatus.set(NOT_SAVED, 'error');
     } finally {
@@ -235,10 +239,17 @@ export function mountSettings(el, ctx) {
     const pic = chosen;
     const attempt = ++gcashAttempts;
     const saved = () => {
+      // The preview keeps showing this picture until the live store loads it.
       if (chosen === pic && pic) { URL.revokeObjectURL(pic.url); chosen = null; }
+      // Edited while it saved: keep the edits (the live store mustn't
+      // overwrite them) and don't call them saved.
+      if (attempt !== gcashAttempts) return;
       gcashDirty = false;
+      // As saved. (The store copy here may still be the one from before the
+      // save; the live store fills the same values when it arrives.)
+      numberInput.value = formatPhone(n);
+      nameInput.value = nm;
       gcashStatus.set('GCash details saved');
-      fill(); // shows the numbers as saved
     };
     // Saved after "Not saved", and nothing changed since: say so. A late
     // refusal (no QR any more, store gone) leaves "Not saved".

@@ -89,6 +89,8 @@ export function hoursToMap(rows) {
     const close = minutes(r.close);
     const name = DAY_NAMES[r.day] ?? r.day;
     if (open === null || close === null) throw new Error(`${name}: enter an opening and a closing time.`);
+    // The app reads a day's hours as ending that same day.
+    if (close === 0 && open > 0) throw new Error(`${name}: to close at midnight, use 11:59 PM.`);
     if (close <= open) throw new Error(`${name}: closing must be after opening.`);
     out[r.day] = { open: r.open, close: r.close };
   }

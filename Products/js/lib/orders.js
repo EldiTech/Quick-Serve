@@ -218,6 +218,16 @@ export function nextStep(order) {
   return { waiting, forward, canReject: checking, canDecline: true };
 }
 
+/**
+ * Which receipt the order has. It changes only while the order is sent (a
+ * receipt sent again after "Payment not found"), so any change then loads it
+ * again; once the store has moved the order on, the rules freeze it, so status
+ * steps don't download it again. As the app's receiptKey.
+ */
+export const receiptKey = (o) => (o.status === 'sent'
+  ? `${o.id}/${o.payment}/${o.updatedAt?.getTime() ?? ''}`
+  : `${o.id}/settled`);
+
 /** Nobody else has moved the order since it was seen. */
 export const stillAsSeen = (seen, current) => current.status === seen.status && current.payment === seen.payment;
 
@@ -240,11 +250,25 @@ export function shouldRing(seen, orders) {
   });
 }
 
-/** "2 × Latte · Large · Oat · + Extra shot". */
+const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * A choice in words: "50% sugar", "Oat milk"; just the choice when it already
+ * names its group ("No ice", not "No ice ice"). As the app's choiceLabel.
+ */
+export function choiceLabel(c) {
+  const name = String(c.name ?? '');
+  const group = String(c.group ?? '').trim().toLowerCase();
+  const named = group.split(/\s+/).filter(Boolean)
+    .some((w) => new RegExp(`(^|[^a-z])${escapeRegExp(w)}($|[^a-z])`).test(name.toLowerCase()));
+  return named || !group ? name : `${name} ${group}`;
+}
+
+/** "2 × Latte · Large · Oat milk · + Extra shot". */
 export function itemLine(item) {
   const parts = [`${item.qty} × ${item.name}`];
   if (item.size) parts.push(item.size.name);
-  for (const c of item.choices) parts.push(c.name);
+  for (const c of item.choices) parts.push(choiceLabel(c));
   for (const a of item.addons) parts.push(`+ ${a.name}`);
   return parts.join(' · ');
 }

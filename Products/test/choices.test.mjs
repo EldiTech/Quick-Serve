@@ -89,6 +89,9 @@ test('hoursToMap: open days only, closing after opening', () => {
   assert.deepEqual(hoursToMap(rows), { mon: { open: '08:00', close: '21:00' } });
   assert.throws(() => hoursToMap([{ day: 'tue', open: '21:00', close: '08:00', closed: false }]),
     { message: 'Tue: closing must be after opening.' });
+  // The app's hours end the same day, so midnight is 11:59 PM.
+  assert.throws(() => hoursToMap([{ day: 'thu', open: '16:00', close: '00:00', closed: false }]),
+    { message: 'Thu: to close at midnight, use 11:59 PM.' });
   assert.throws(() => hoursToMap([{ day: 'wed', open: '', close: '08:00', closed: false }]),
     { message: 'Wed: enter an opening and a closing time.' });
   assert.deepEqual(hoursToMap(hoursRows(undefined)), {});

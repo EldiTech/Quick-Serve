@@ -7,7 +7,7 @@ import {
   doc, getDoc, onSnapshot, runTransaction, serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 import {
-  orderOf, nextStep, storeChip, clipReason, stillAsSeen, itemLine, pickupLong, pesos,
+  orderOf, nextStep, storeChip, clipReason, stillAsSeen, itemLine, pickupLong, pesos, receiptKey,
   rejectPaymentChange, declineChange, DECLINE_REASONS, MAX_REASON,
   NOT_SAVED, ORDER_CHANGED, REASON_ERROR,
 } from '../lib/orders.js';
@@ -61,7 +61,7 @@ export function openOrder(orderId, ctx) {
   let busy = false;        // a change is on its way
   let message = null;      // the last change's error, shown under the buttons
   let attempts = 0;        // counts changes tried, so a late answer can tell it's the latest
-  let receiptKey = null;   // which receipt is showing (it changes with the payment)
+  let shownReceipt = null; // which receipt is showing (receiptKey)
   let receiptUrl = null;
   let receiptBlob = null;  // kept so the large view can have its own copy
   let big = null;          // the large receipt, while it is open
@@ -118,12 +118,12 @@ export function openOrder(orderId, ctx) {
   // ---------------------------------------------------------------- receipt
 
   function loadReceipt() {
-    const key = `${order.id}/${order.payment}/${order.updatedAt?.getTime() ?? ''}`;
-    if (key === receiptKey) return; // a failure waits for Try again
-    receiptKey = key;
+    const key = receiptKey(order);
+    if (key === shownReceipt) return; // a failure waits for Try again
+    shownReceipt = key;
     receiptState = 'loading';
     getDoc(doc(db, 'orders', order.id, 'files', 'receipt')).then((snap) => {
-      if (closed || key !== receiptKey) return;
+      if (closed || key !== shownReceipt) return;
       const data = snap.data();
       if (!data?.data) throw new Error('no receipt');
       if (receiptUrl) URL.revokeObjectURL(receiptUrl);
@@ -132,7 +132,7 @@ export function openOrder(orderId, ctx) {
       receiptState = 'shown';
       render();
     }).catch((err) => {
-      if (closed || key !== receiptKey) return;
+      if (closed || key !== shownReceipt) return;
       console.error('Receipt failed to load', err);
       receiptState = 'failed';
       render();
@@ -143,7 +143,7 @@ export function openOrder(orderId, ctx) {
     if (receiptState === 'loading') return h('p', { class: 'receipt__note', role: 'status' }, 'Loading the receipt…');
     if (receiptState === 'failed') {
       return h('p', { class: 'receipt__note' }, "Couldn't load the receipt. ",
-        h('button', { class: 'link', type: 'button', onclick: () => { receiptKey = null; loadReceipt(); render(); } }, 'Try again'));
+        h('button', { class: 'link', type: 'button', onclick: () => { shownReceipt = null; loadReceipt(); render(); } }, 'Try again'));
     }
     if (receiptState !== 'shown') return null;
     return h('button', { class: 'receipt', type: 'button', 'aria-label': 'GCash receipt. Click to see it large.', onclick: enlarge },
