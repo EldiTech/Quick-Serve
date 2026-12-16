@@ -19,6 +19,7 @@ class StoresScreen extends StatelessWidget {
       builder: (context, stores) {
         final count = stores.length;
         return PageFrame(
+          watermark: true,
           child: Stack(
             children: [
               CustomScrollView(

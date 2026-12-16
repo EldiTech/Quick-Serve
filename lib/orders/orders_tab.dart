@@ -25,14 +25,17 @@ class OrdersTab extends StatelessWidget {
   }
 }
 
-/// The tab's page: the header, then [children].
+/// The tab's page: the header, then [children]. A list of orders also gets
+/// the faint fork behind it ([watermark]); waits and problems don't.
 class _Page extends StatelessWidget {
-  const _Page({required this.children});
+  const _Page({required this.children, this.watermark = false});
 
   final List<Widget> children;
+  final bool watermark;
 
   @override
   Widget build(BuildContext context) => PageFrame(
+    watermark: watermark,
     child: ListView(
       padding: const EdgeInsets.only(bottom: 32),
       children: [
@@ -138,6 +141,7 @@ class _MyOrdersState extends State<_MyOrders> {
             if (!o.isCurrent) o,
         ]..sort(_newestFirst);
         return _Page(
+          watermark: true,
           children: [
             if (current.isNotEmpty) ...[
               const SectionHeading('Current'),

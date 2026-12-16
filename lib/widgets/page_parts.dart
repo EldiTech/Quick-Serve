@@ -146,11 +146,15 @@ class _HeaderWashPainter extends CustomPainter {
 }
 
 /// Wraps a main tab: keeps it clear of the status bar, and tints the status
-/// bar to match the top of the tab's [PageHeader].
+/// bar to match the top of the tab's [PageHeader]. With [watermark], a faint
+/// fork sits at the bottom left, behind the scrolling content.
 class PageFrame extends StatelessWidget {
-  const PageFrame({super.key, required this.child});
+  const PageFrame({super.key, required this.child, this.watermark = false});
 
   final Widget child;
+
+  /// Whether a [ForkWatermark] sits behind the content, for a short list.
+  final bool watermark;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -162,6 +166,7 @@ class PageFrame extends StatelessWidget {
         height: MediaQuery.paddingOf(context).top,
         child: ColoredBox(color: _HeaderWashPainter.top),
       ),
+      if (watermark) ForkWatermark.corner,
       SafeArea(bottom: false, child: child),
     ],
   );
@@ -327,6 +332,44 @@ class HatWatermark extends StatelessWidget {
             build: chefHatPath,
             color: Brand.skyLight.withValues(alpha: 0.85),
             stroke: 6,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A faint fork outline, [size] tall and tilted a little, for the bottom
+/// left of a page behind a short list, so the space under it isn't blank.
+/// Only a picture: it takes no taps and screen readers skip it.
+class ForkWatermark extends StatelessWidget {
+  const ForkWatermark({super.key, this.size = 150});
+
+  final double size;
+
+  /// The fork where pages put it: its left edge just off the screen, a
+  /// little above the bottom. Goes in a [Stack], under the content.
+  static const corner = Positioned(
+    left: -28,
+    bottom: 16,
+    child: ForkWatermark(),
+  );
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: ExcludeSemantics(
+      child: SizedBox(
+        // The fork's own proportions (forkPath's 60 x 200 box).
+        width: size * 60 / 200,
+        height: size,
+        child: Transform.rotate(
+          angle: -0.1,
+          child: CustomPaint(
+            painter: ShapeWatermarkPainter(
+              build: forkPath,
+              color: Brand.skyLight.withValues(alpha: 0.85),
+              stroke: 6,
+            ),
           ),
         ),
       ),

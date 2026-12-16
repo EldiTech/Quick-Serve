@@ -178,53 +178,59 @@ class _OrdersBoardState extends State<OrdersBoard> {
         ]..sort(_byLatestChange),
       ),
     ];
-    return ListView(
-      padding: const EdgeInsets.only(top: 12, bottom: 32),
+    // The faint fork sits behind the list, at the bottom left.
+    return Stack(
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: TextField(
-            controller: _search,
-            textCapitalization: TextCapitalization.characters,
-            decoration: InputDecoration(
-              hintText: 'Find by pickup code',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: query.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => setState(_search.clear),
-                    ),
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-        ),
-        if (sections.every((s) => s.$2.isEmpty))
-          const SideNote('No orders with that code.'),
-        for (final (title, list) in sections)
-          if (list.isNotEmpty) ...[
-            SideHeading(title),
+        ForkWatermark.corner,
+        ListView(
+          padding: const EdgeInsets.only(top: 12, bottom: 32),
+          children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: SoftCard(
-                padding: EdgeInsets.zero,
-                child: Column(
-                  children: [
-                    for (var i = 0; i < list.length; i++) ...[
-                      if (i > 0)
-                        const Divider(height: 1, indent: 16, endIndent: 16),
-                      _BoardRow(
-                        order: list[i],
-                        now: now,
-                        onTap: () => _open(list[i]),
-                      ),
-                    ],
-                  ],
+              child: TextField(
+                controller: _search,
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  hintText: 'Find by pickup code',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => setState(_search.clear),
+                        ),
                 ),
+                onChanged: (_) => setState(() {}),
               ),
             ),
+            if (sections.every((s) => s.$2.isEmpty))
+              const SideNote('No orders with that code.'),
+            for (final (title, list) in sections)
+              if (list.isNotEmpty) ...[
+                SideHeading(title),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: SoftCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < list.length; i++) ...[
+                          if (i > 0)
+                            const Divider(height: 1, indent: 16, endIndent: 16),
+                          _BoardRow(
+                            order: list[i],
+                            now: now,
+                            onTap: () => _open(list[i]),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
           ],
+        ),
       ],
     );
   }

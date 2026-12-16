@@ -15,6 +15,7 @@ class AboutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PageFrame(
+      watermark: true,
       child: Stack(
         children: [
           ListView(
