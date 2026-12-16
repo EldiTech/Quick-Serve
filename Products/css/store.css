@@ -43,7 +43,7 @@ html { scrollbar-gutter: stable; }
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 16px 12px 20px;
   border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); cursor: pointer;
   font: inherit; font-size: 17px; font-weight: 800; color: var(--navy); text-align: left;
-  transition: border-color var(--fast), box-shadow var(--fast);
+  transition: border-color var(--fast), box-shadow var(--fast), transform var(--fast) var(--ease);
 }
 .pick__store:hover { border-color: var(--line-strong); box-shadow: var(--shadow-hover); }
 .pick__store:focus-visible { outline: none; box-shadow: var(--ring); }
@@ -114,10 +114,12 @@ html { scrollbar-gutter: stable; }
   display: grid; justify-items: start; gap: 2px; width: 100%; padding: 12px 14px;
   border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); cursor: pointer;
   font: inherit; text-align: left; color: var(--ink);
-  transition: border-color var(--fast), box-shadow var(--fast);
+  transition: border-color var(--fast), box-shadow var(--fast), transform var(--fast) var(--ease);
 }
 .order-card:hover { border-color: var(--line-strong); box-shadow: var(--shadow-hover); }
 .order-card:focus-visible { outline: none; box-shadow: var(--ring); }
+/* Pressed in slightly while held, like the app's cards. */
+.order-card:active, .pick__store:active { transform: scale(.98); }
 .order-card__who { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .order-card__who strong { font-weight: 900; color: var(--navy); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .order-card__line {

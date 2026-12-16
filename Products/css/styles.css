@@ -564,7 +564,7 @@ code {
   transition: border-color var(--base) var(--ease), box-shadow var(--base) var(--ease), transform var(--base) var(--ease);
 }
 .store-card:hover { border-color: var(--sky); box-shadow: var(--shadow-hover); transform: translateY(-2px); }
-.store-card:active { transform: translateY(0); }
+.store-card:active { transform: translateY(0) scale(.98); }
 .store-card:focus-visible { outline-offset: 3px; }
 .store-card .tile { aspect-ratio: 4 / 3; width: 100%; }
 .store-card .tile__badge { font-size: 22cqw; }
