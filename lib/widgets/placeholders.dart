@@ -152,7 +152,9 @@ class OrderRowsSkeleton extends StatelessWidget {
     child: Shimmer(
       child: SoftCard(
         padding: EdgeInsets.zero,
+        // Full width, so the bones start at the left as the real rows do.
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (var i = 0; i < rows; i++) ...[
               if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
