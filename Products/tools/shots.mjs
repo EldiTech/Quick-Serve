@@ -132,8 +132,8 @@ const scenes = [
   { name: 'signup-1440', path: '/signup.html', ...wide },
   { name: 'signup-1024', path: '/signup.html', ...tablet },
   { name: 'signup-390', path: '/signup.html', ...phone },
-  { name: 'store-boot-1440', path: '/store.html', ...wide, block: true },
-  { name: 'manage-boot-1440', path: '/manage.html', ...wide, block: true },
+  { name: 'store-boot-1440', path: '/store.html', ...wide, hold: true },
+  { name: 'manage-boot-1440', path: '/manage.html', ...wide, hold: true },
   { name: 'store-login-1440', path: '/store.html', ...wide, prepare: waitForLogin },
   { name: 'store-login-1024', path: '/store.html', ...tablet, prepare: waitForLogin },
   { name: 'store-login-390', path: '/store.html', ...phone, prepare: waitForLogin },
@@ -251,10 +251,20 @@ async function shoot(page, scene) {
   await page.send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }],
   });
-  await page.send('Network.setBlockedURLs', { urls: scene.block ? ['*gstatic.com*'] : [] });
+  // Firebase's requests are held, never answered, so the page waits on its
+  // opening screen. (Refused outright, /manage shows its "Couldn't open" card.)
+  if (scene.hold) await page.send('Fetch.enable', { patterns: [{ urlPattern: '*gstatic.com*' }] });
+  else await page.send('Fetch.disable');
+  const committed = page.once('Page.frameNavigated');
   const loaded = page.once('Page.loadEventFired');
   await page.send('Page.navigate', { url: `http://127.0.0.1:${PORT}${scene.path}` });
-  await loaded;
+  if (scene.hold) {
+    // Its scripts never finish loading, so there is no load event to wait for.
+    await committed;
+    await page.evaluate(waitFor(`document.readyState !== 'loading'`, 10000));
+  } else {
+    await loaded;
+  }
   await scene.prepare?.(page, scene);
   await sleep(SETTLE_MS);
 
