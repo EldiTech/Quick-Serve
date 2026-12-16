@@ -200,6 +200,8 @@ section[id] { scroll-margin-top: 64px; }
 .stores__head { position: sticky; top: 112px; }
 .stores__count { margin-top: 28px; font-size: 15px; font-weight: 800; color: var(--navy); }
 .stores__count:empty { display: none; }
+/* A street of shops fills the column under the count (wide screens only). */
+.stores__art { display: block; width: 100%; max-width: 380px; height: auto; margin-top: 40px; }
 .store-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .store-item {
   container-type: inline-size; min-width: 0; padding: 12px; border-radius: 22px; background: var(--surface);
@@ -312,6 +314,7 @@ html:not(.js) .store-list { display: none; }
 @media (max-width: 1023px) {
   .stores__inner { grid-template-columns: minmax(0, 1fr); gap: 40px; }
   .stores__head { position: static; }
+  .stores__art { display: none; }
   .owners__inner { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'copy' 'demo'; gap: 48px; }
 }
 
