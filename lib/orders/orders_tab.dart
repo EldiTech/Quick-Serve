@@ -6,6 +6,7 @@ import '../order/order_record.dart';
 import '../order/order_repository.dart';
 import '../shell/app_shell.dart';
 import '../theme/brand.dart';
+import '../widgets/bag_receipt_art.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/placeholders.dart';
 import 'order_row.dart';
@@ -19,7 +20,7 @@ class OrdersTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = AccountScope.userOf(context);
-    if (user == null) return const _Page(children: [_LogInCard()]);
+    if (user == null) return const _LogInPage();
     return _MyOrders(key: ValueKey(user.uid), uid: user.uid);
   }
 }
@@ -40,6 +41,37 @@ class _Page extends StatelessWidget {
           subtitle: 'Your current and past orders.',
         ),
         ...children,
+      ],
+    ),
+  );
+}
+
+/// The tab with nothing to list: the header, then [child] in the middle of
+/// the room left under it, scrolling along when there isn't enough room.
+class _EmptyPage extends StatelessWidget {
+  const _EmptyPage({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PageFrame(
+    child: CustomScrollView(
+      slivers: [
+        const SliverToBoxAdapter(
+          child: PageHeader(
+            title: 'Orders',
+            subtitle: 'Your current and past orders.',
+          ),
+        ),
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+              child: child,
+            ),
+          ),
+        ),
       ],
     ),
   );
@@ -95,7 +127,7 @@ class _MyOrdersState extends State<_MyOrders> {
             ],
           );
         }
-        if (orders.isEmpty) return const _Page(children: [_NoOrders()]);
+        if (orders.isEmpty) return const _NoOrders();
         final now = ClockScope.nowOf(context);
         final current = [
           for (final o in orders)
@@ -171,14 +203,12 @@ class _MessageCard extends StatelessWidget {
   const _MessageCard({
     required this.icon,
     required this.title,
-    this.body,
     required this.action,
     required this.onAction,
   });
 
   final IconData icon;
   final String title;
-  final String? body;
   final String action;
   final VoidCallback onAction;
 
@@ -188,77 +218,124 @@ class _MessageCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
       child: SoftCard(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                IconDisc(icon, size: 46),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: Brand.text(
-                            16,
-                            weight: 800,
-                            color: Brand.navy,
-                            height: 1.25,
-                          ),
-                        ),
-                        if (body case final body?) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            body,
-                            style: Brand.text(
-                              14,
-                              weight: 500,
-                              color: Brand.slate,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            FilledButton(
-              onPressed: onAction,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 12,
-                ),
-                textStyle: Brand.text(16, weight: 800),
-              ),
-              child: Text(action),
-            ),
-          ],
+        child: _MessageBody(
+          leading: IconDisc(icon, size: 46),
+          title: title,
+          action: action,
+          onAction: onAction,
         ),
       ),
     );
   }
 }
 
-/// For a guest: orders belong to an account, so log in first.
-class _LogInCard extends StatelessWidget {
-  const _LogInCard();
+/// A message and its one button underneath. Beside a [leading] icon the
+/// words line up on the left, as on a card; without one they are centred,
+/// as under a drawing.
+class _MessageBody extends StatelessWidget {
+  const _MessageBody({
+    this.leading,
+    required this.title,
+    this.body,
+    required this.action,
+    required this.onAction,
+  });
+
+  final Widget? leading;
+  final String title;
+  final String? body;
+  final String action;
+  final VoidCallback onAction;
 
   @override
-  Widget build(BuildContext context) => _MessageCard(
-    icon: Icons.receipt_long_rounded,
-    title: 'Log in to see your orders',
-    body: 'Orders are saved to your account, so you can follow them here.',
-    action: 'Log in',
-    onAction: () => AppShell.showTab(AppTab.account),
+  Widget build(BuildContext context) {
+    final leading = this.leading;
+    final align = leading == null ? TextAlign.center : TextAlign.start;
+    final words = Column(
+      crossAxisAlignment: leading == null
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          textAlign: align,
+          style: Brand.text(16, weight: 800, color: Brand.navy, height: 1.25),
+        ),
+        if (body case final body?) ...[
+          const SizedBox(height: 4),
+          Text(
+            body,
+            textAlign: align,
+            style: Brand.text(
+              14,
+              weight: 500,
+              color: Brand.slate,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (leading == null)
+          words
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              leading,
+              const SizedBox(width: 14),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: words,
+                ),
+              ),
+            ],
+          ),
+        const SizedBox(height: 14),
+        FilledButton(
+          onPressed: onAction,
+          style: FilledButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            textStyle: Brand.text(16, weight: 800),
+          ),
+          child: Text(action),
+        ),
+      ],
+    );
+  }
+}
+
+/// The bag-and-receipt drawing over a message and its button.
+class _DrawnMessage extends StatelessWidget {
+  const _DrawnMessage({required this.message});
+
+  final _MessageBody message;
+
+  @override
+  Widget build(BuildContext context) => _EmptyPage(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [const BagReceiptArt(), const SizedBox(height: 16), message],
+    ),
+  );
+}
+
+/// For a guest: orders belong to an account, so log in first.
+class _LogInPage extends StatelessWidget {
+  const _LogInPage();
+
+  @override
+  Widget build(BuildContext context) => _DrawnMessage(
+    message: _MessageBody(
+      title: 'Log in to see your orders',
+      body: 'Orders are saved to your account, so you can follow them here.',
+      action: 'Log in',
+      onAction: () => AppShell.showTab(AppTab.account),
+    ),
   );
 }
 
@@ -266,11 +343,12 @@ class _NoOrders extends StatelessWidget {
   const _NoOrders();
 
   @override
-  Widget build(BuildContext context) => _MessageCard(
-    icon: Icons.receipt_long_rounded,
-    title: 'No orders yet. Your orders will show here.',
-    action: 'Browse stores',
-    onAction: () => AppShell.showTab(AppTab.stores),
+  Widget build(BuildContext context) => _DrawnMessage(
+    message: _MessageBody(
+      title: 'No orders yet. Your orders will show here.',
+      action: 'Browse stores',
+      onAction: () => AppShell.showTab(AppTab.stores),
+    ),
   );
 }
 
