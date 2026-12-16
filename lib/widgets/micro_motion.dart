@@ -204,6 +204,83 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.ring != ring;
 }
 
+/// A wash of [Brand.bun] behind [child] that fades from alpha 0.28 to
+/// nothing (easing out) over [BrandMotion.glow]: a new order arriving on the
+/// store's board. [play] is read only when it is first built, so a rebuild
+/// never lights it again. Painted, with no layer of its own. Nothing with
+/// reduce motion.
+class ArrivalGlow extends StatefulWidget {
+  const ArrivalGlow({super.key, required this.play, required this.child});
+
+  final bool play;
+  final Widget child;
+
+  @override
+  State<ArrivalGlow> createState() => _ArrivalGlowState();
+}
+
+class _ArrivalGlowState extends State<ArrivalGlow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _glow = AnimationController(
+    vsync: this,
+    duration: BrandMotion.glow,
+  );
+
+  /// [ArrivalGlow.play] as it was when this was first built.
+  late final bool _play;
+  bool _started = false;
+  bool _still = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _play = widget.play;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    if (_still) {
+      _glow.stop();
+    } else if (!_started && _play) {
+      _glow.forward();
+    }
+    _started = true;
+  }
+
+  @override
+  void dispose() {
+    _glow.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _still ? null : _WashPainter(_glow),
+    child: widget.child,
+  );
+}
+
+class _WashPainter extends CustomPainter {
+  _WashPainter(this.glow) : super(repaint: glow);
+
+  final Animation<double> glow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!glow.isAnimating) return;
+    final fade = 1 - Curves.easeOut.transform(glow.value);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = Brand.bun.withValues(alpha: 0.28 * fade),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WashPainter old) => old.glow != glow;
+}
+
 /// Builds a drawing at `t`, which runs once from 0 to 1 in a straight line
 /// over [duration]. It starts when the page it is on has finished arriving,
 /// so it isn't spent behind the page transition, and never plays again while

@@ -12,6 +12,7 @@ import '../orders/order_parts.dart';
 import '../stores/product_data.dart';
 import '../theme/brand.dart';
 import '../widgets/counter_bell_art.dart';
+import '../widgets/micro_motion.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/placeholders.dart';
 import 'side_parts.dart';
@@ -51,6 +52,12 @@ class _OrdersBoardState extends State<OrdersBoard> {
 
   /// The last count given to [OrdersBoard.onNeedsAction].
   int? _needsAction;
+
+  /// Every order id the board has listed so far, and the store they belong
+  /// to: for the screen only, to give an order that is new to the board one
+  /// short glow. Null until the first list.
+  Set<String>? _drawnIds;
+  String? _drawnFor;
 
   final _search = TextEditingController();
 
@@ -147,6 +154,20 @@ class _OrdersBoardState extends State<OrdersBoard> {
         placeholder: OrderRowsSkeleton(),
       );
     }
+    // The orders listed for the first time glow; none on the first list,
+    // which was there before anyone looked.
+    if (_drawnFor != widget.storeId) {
+      _drawnIds = null;
+      _drawnFor = widget.storeId;
+    }
+    final drawn = _drawnIds;
+    final fresh = drawn == null
+        ? const <String>{}
+        : {
+            for (final o in orders)
+              if (!drawn.contains(o.id)) o.id,
+          };
+    _drawnIds = {...?drawn, for (final o in orders) o.id};
     if (orders.isEmpty) {
       return const SideEmpty(
         text: 'No orders right now. New orders ring while this screen is open.',
@@ -219,8 +240,10 @@ class _OrdersBoardState extends State<OrdersBoard> {
                           if (i > 0)
                             const Divider(height: 1, indent: 16, endIndent: 16),
                           _BoardRow(
+                            key: ValueKey(list[i].id),
                             order: list[i],
                             now: now,
+                            glow: fresh.contains(list[i].id),
                             onTap: () => _open(list[i]),
                           ),
                         ],
@@ -252,54 +275,61 @@ int _byLatestChange(OrderRecord a, OrderRecord b) {
 }
 
 /// One order on the board: "P034 · Ana Santos", the pickup time,
-/// "2 items · ₱186" and where it is.
+/// "2 items · ₱186" and where it is. It glows once ([glow]) when the order
+/// is new to the board.
 class _BoardRow extends StatelessWidget {
   const _BoardRow({
+    super.key,
     required this.order,
     required this.now,
+    required this.glow,
     required this.onTap,
   });
 
   final OrderRecord order;
   final DateTime now;
+  final bool glow;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final detail = Brand.text(14, weight: 700, color: Brand.slate);
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${order.code} · ${order.customerName}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Brand.text(16, weight: 900, color: Brand.ink),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(pickupShort(order.pickupAt, now), style: detail),
-                    Text(
-                      '${itemCount(order.itemCount)} · ${pesos(order.total)}',
-                      style: detail,
-                    ),
-                    // Under the text, not beside it: beside it, the name was
-                    // cut off and the pickup time wrapped.
-                    const SizedBox(height: 8),
-                    StatusChip(order.storeChip),
-                  ],
+    return ArrivalGlow(
+      play: glow,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${order.code} · ${order.customerName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Brand.text(16, weight: 900, color: Brand.ink),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(pickupShort(order.pickupAt, now), style: detail),
+                      Text(
+                        '${itemCount(order.itemCount)} · ${pesos(order.total)}',
+                        style: detail,
+                      ),
+                      // Under the text, not beside it: beside it, the name was
+                      // cut off and the pickup time wrapped.
+                      const SizedBox(height: 8),
+                      StatusChip(order.storeChip),
+                    ],
+                  ),
                 ),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: Brand.slate),
-            ],
+                const Icon(Icons.chevron_right_rounded, color: Brand.slate),
+              ],
+            ),
           ),
         ),
       ),
