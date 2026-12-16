@@ -5,6 +5,8 @@ import '../stores/store_data.dart';
 import '../stores/store_repository.dart';
 import '../stores/store_screen.dart';
 import '../theme/brand.dart';
+import '../theme/transitions.dart';
+import '../widgets/micro_motion.dart';
 import 'cart.dart';
 import 'order_screen.dart';
 
@@ -12,7 +14,8 @@ import 'order_screen.dart';
 String itemCount(int n) => n == 1 ? '1 item' : '$n items';
 
 /// Pinned to the bottom of a store page while an order from that store is
-/// in progress: "2 items · ₱186 · View order".
+/// in progress: "2 items · ₱186 · View order". It slides up as the first
+/// item goes in, and the bag hops when the count changes.
 class OrderBar extends StatelessWidget {
   const OrderBar({super.key, required this.store});
 
@@ -25,9 +28,34 @@ class OrderBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final cart = CartScope.of(context);
     final draft = cart.draft;
-    if (draft == null || draft.storeId != store.id) {
-      return const SizedBox.shrink();
-    }
+    final shows = draft != null && draft.storeId == store.id;
+    return AnimatedSwitcher(
+      duration: brandDuration(context, BrandMotion.settle),
+      // Rises into place as it fades in (the size of a card, so fading is
+      // cheap enough).
+      transitionBuilder: (child, animation) => AnimatedBuilder(
+        animation: animation,
+        child: child,
+        builder: (context, child) {
+          final t = Curves.easeOutCubic.transform(animation.value);
+          return Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, BrandMotion.rise * (1 - t)),
+              child: child,
+            ),
+          );
+        },
+      ),
+      // Keyed only on whether it shows: a new count changes the bar in
+      // place, never fading a second bar in over the first.
+      child: shows
+          ? KeyedSubtree(key: const ValueKey(true), child: _bar(context, cart))
+          : const SizedBox.shrink(key: ValueKey(false)),
+    );
+  }
+
+  Widget _bar(BuildContext context, CartController cart) {
     return SafeArea(
       top: false,
       child: Padding(
@@ -40,7 +68,10 @@ class OrderBar extends StatelessWidget {
             minimumSize: const Size.fromHeight(56),
             textStyle: Brand.text(16, weight: 900),
           ),
-          icon: const Icon(Icons.shopping_bag_rounded),
+          icon: BumpOnChange(
+            value: cart.count,
+            child: const Icon(Icons.shopping_bag_rounded),
+          ),
           label: Text(
             '${itemCount(cart.count)} · ${pesos(cart.total)} · View order',
           ),

@@ -6,6 +6,7 @@ import '../stores/open_status.dart';
 import '../stores/store_data.dart';
 import '../stores/store_screen.dart';
 import '../theme/brand.dart';
+import 'micro_motion.dart';
 import 'store_tile.dart';
 
 /// "Open · closes 9:00 PM" and the like: royal while the store is open and
@@ -156,59 +157,62 @@ class StoreCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final badge = storeBadge(store, ClockScope.nowOf(context));
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => StoreScreen(store: store)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Stack(
-                  children: [
-                    Positioned.fill(child: StoreTile(store: store)),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: OrderBadge(storeId: store.id),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                store.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleMedium,
-              ),
-              const SizedBox(height: 2),
-              // One line, always: a long category ("Food and Beverages") is
-              // shrunk a little to fit rather than wrapped or cut off.
-              _CategoryLine(store.label),
-              if (badge != null) ...[
-                const SizedBox(height: 5),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: StatusBadge(badge),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  badge.detail,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Brand.text(
-                    13,
-                    weight: 800,
-                    color: badge.open ? Brand.open : Brand.slate,
+    // Presses in a little under a finger; the tap itself is the InkWell's.
+    return PressScale(
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => StoreScreen(store: store)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(child: StoreTile(store: store)),
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: OrderBadge(storeId: store.id),
+                      ),
+                    ],
                   ),
                 ),
+                const SizedBox(height: 10),
+                Text(
+                  store.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleMedium,
+                ),
+                const SizedBox(height: 2),
+                // One line, always: a long category ("Food and Beverages") is
+                // shrunk a little to fit rather than wrapped or cut off.
+                _CategoryLine(store.label),
+                if (badge != null) ...[
+                  const SizedBox(height: 5),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: StatusBadge(badge),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    badge.detail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Brand.text(
+                      13,
+                      weight: 800,
+                      color: badge.open ? Brand.open : Brand.slate,
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

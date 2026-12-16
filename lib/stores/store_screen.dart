@@ -9,6 +9,7 @@ import '../order/order_bar.dart';
 import '../order/product_sheet.dart';
 import '../theme/brand.dart';
 import '../widgets/menu_description.dart';
+import '../widgets/micro_motion.dart';
 import '../widgets/page_controls.dart';
 import '../widgets/paper_backdrop.dart';
 import '../widgets/placeholders.dart';
@@ -831,61 +832,63 @@ class _ProductTile extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: Brand.text(17, weight: 800, color: Brand.ink, height: 1.2),
     );
-    final tile = Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Picture(product: product, store: store),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (hasList)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: name,
+    final tile = PressScale(
+      child: Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _Picture(product: product, store: store),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (hasList)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: name,
+                              ),
                             ),
+                            const SizedBox(width: 8),
+                            _ViewButton(product: product, onPressed: onOpen),
+                          ],
+                        )
+                      else
+                        name,
+                      if (kind.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          kind,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Brand.text(
+                            13.5,
+                            weight: 700,
+                            color: Brand.royal,
                           ),
-                          const SizedBox(width: 8),
-                          _ViewButton(product: product, onPressed: onOpen),
-                        ],
-                      )
-                    else
-                      name,
-                    if (kind.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        kind,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Brand.text(
-                          13.5,
-                          weight: 700,
-                          color: Brand.royal,
                         ),
-                      ),
+                      ],
+                      if (product.description.isNotEmpty && !hasList) ...[
+                        const SizedBox(height: 4),
+                        MenuDescription(product.description),
+                      ],
+                      SizedBox(height: hasList ? 8 : 10),
+                      _Prices(product: product),
                     ],
-                    if (product.description.isNotEmpty && !hasList) ...[
-                      const SizedBox(height: 4),
-                      MenuDescription(product.description),
-                    ],
-                    SizedBox(height: hasList ? 8 : 10),
-                    _Prices(product: product),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
