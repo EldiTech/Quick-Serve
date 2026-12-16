@@ -49,6 +49,9 @@ async function revealAll(page) {
     for (let y = 0; y < document.documentElement.scrollHeight; y += 400) await step(y);
     await step(document.documentElement.scrollHeight);
     await step(0);
+    // Scrolling this fast, a headless browser can skip a part's "came into
+    // view" moment; show every part the way scrolling past it does.
+    for (const el of document.querySelectorAll('[data-reveal]')) el.classList.add('is-in');
   })()`);
 }
 
