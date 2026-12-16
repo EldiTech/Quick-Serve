@@ -9,11 +9,12 @@ import '../theme/brand.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/placeholders.dart';
 import '../widgets/store_card.dart';
+import '../widgets/street_scene_art.dart';
 
 /// Home tab: the logo and who you are, a greeting (by first name once signed
 /// in), the stores you run, your orders on their way, the order being built, a row of popular
-/// stores and, for guests, a nudge to log in. Drawn on
-/// the shell's background, so it has no Scaffold.
+/// stores and, for guests, a nudge to log in, then a street of shops at the
+/// bottom. Drawn on the shell's background, so it has no Scaffold.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, this.onSeeAllStores, this.onOpenAccount});
 
@@ -32,84 +33,106 @@ class HomeScreen extends StatelessWidget {
     return PageFrame(
       child: Stack(
         children: [
-          ListView(
-            padding: const EdgeInsets.only(bottom: 32),
-            children: [
-              PageHeader(
-                // The splash's logo glides into this one.
-                heroLogo: true,
-                title: user == null
-                    ? 'Hello, guest!'
-                    : 'Hello, ${user.firstName}!',
-                subtitle: 'What are you ordering today?',
-                trailing: _WhoPill(user: user, onPressed: onOpenAccount),
-              ),
-              const OwnerStoreCards(),
-              const ActiveOrderCards(),
-              const CurrentOrderCard(),
-              Padding(
-                padding: const EdgeInsets.only(left: 20, right: 8),
-                child: Row(
-                  children: [
-                    // One line always: shrinks a little rather than
-                    // wrapping when the phone's text size is turned up.
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Popular stores',
-                          maxLines: 1,
-                          style: Brand.text(26, weight: 900, color: Brand.navy),
+          CustomScrollView(
+            slivers: [
+              SliverList.list(
+                children: [
+                  PageHeader(
+                    // The splash's logo glides into this one.
+                    heroLogo: true,
+                    title: user == null
+                        ? 'Hello, guest!'
+                        : 'Hello, ${user.firstName}!',
+                    subtitle: 'What are you ordering today?',
+                    trailing: _WhoPill(user: user, onPressed: onOpenAccount),
+                  ),
+                  const OwnerStoreCards(),
+                  const ActiveOrderCards(),
+                  const CurrentOrderCard(),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 20, right: 8),
+                    child: Row(
+                      children: [
+                        // One line always: shrinks a little rather than
+                        // wrapping when the phone's text size is turned up.
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Popular stores',
+                              maxLines: 1,
+                              style: Brand.text(
+                                26,
+                                weight: 900,
+                                color: Brand.navy,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                        TextButton.icon(
+                          onPressed: onSeeAllStores,
+                          iconAlignment: IconAlignment.end,
+                          icon: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 20,
+                          ),
+                          label: const Text('See all'),
+                        ),
+                      ],
                     ),
-                    TextButton.icon(
-                      onPressed: onSeeAllStores,
-                      iconAlignment: IconAlignment.end,
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 20),
-                      label: const Text('See all'),
+                  ),
+                  const SizedBox(height: 8),
+                  StoresBuilder(
+                    placeholder: const StoreRowSkeleton(),
+                    builder: (context, stores) {
+                      return SizedBox(
+                        height: StoreCard.rowHeight(context),
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          itemCount: stores.length < popular
+                              ? stores.length
+                              : popular,
+                          separatorBuilder: (_, _) => const SizedBox(width: 12),
+                          itemBuilder: (_, i) => SizedBox(
+                            width: 164,
+                            child: StoreCard(store: stores[i]),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  if (user == null)
+                    _Nudge(
+                      icon: Icons.lock_rounded,
+                      title: 'Log in for faster checkout',
+                      body: 'Order ahead and follow your orders live.',
+                      action: 'Log in',
+                      onAction: onOpenAccount,
+                    )
+                  else if (!user.emailVerified)
+                    _Nudge(
+                      icon: Icons.mark_email_unread_rounded,
+                      title: 'Confirm your email',
+                      body: 'Open the link we sent to ${user.email}.',
+                      action: 'Resend',
+                      onAction: () => _resendConfirmation(context, user),
                     ),
-                  ],
+                ],
+              ),
+              // The street fills whatever room is left under the content,
+              // and simply comes after it when the content is taller.
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(20, 24, 20, 12),
+                    child: HomeStreetScene(),
+                  ),
                 ),
               ),
-              const SizedBox(height: 8),
-              StoresBuilder(
-                placeholder: const StoreRowSkeleton(),
-                builder: (context, stores) {
-                  return SizedBox(
-                    height: StoreCard.rowHeight(context),
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      itemCount: stores.length < popular
-                          ? stores.length
-                          : popular,
-                      separatorBuilder: (_, _) => const SizedBox(width: 12),
-                      itemBuilder: (_, i) => SizedBox(
-                        width: 164,
-                        child: StoreCard(store: stores[i]),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              if (user == null)
-                _Nudge(
-                  icon: Icons.lock_rounded,
-                  title: 'Log in for faster checkout',
-                  body: 'Order ahead and follow your orders live.',
-                  action: 'Log in',
-                  onAction: onOpenAccount,
-                )
-              else if (!user.emailVerified)
-                _Nudge(
-                  icon: Icons.mark_email_unread_rounded,
-                  title: 'Confirm your email',
-                  body: 'Open the link we sent to ${user.email}.',
-                  action: 'Resend',
-                  onAction: () => _resendConfirmation(context, user),
-                ),
             ],
           ),
         ],

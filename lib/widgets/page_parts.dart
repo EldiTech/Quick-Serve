@@ -229,7 +229,16 @@ class PageHeader extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Row(children: [logo, const Spacer(), ?trailing]),
+          // With the phone's text size turned right up, the button on the
+          // right needs the room: the logo gives way and shrinks, rather
+          // than the button being pushed off the screen.
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(child: logo),
+              ?trailing,
+            ],
+          ),
         ),
         const SizedBox(height: 14),
         Padding(
