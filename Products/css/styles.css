@@ -535,6 +535,22 @@ code {
 .auth__back .icon { transition: transform var(--base) var(--ease); }
 .auth__back:hover .icon { transform: translateX(-3px); }
 
+/* On a wide screen, sign-in and sign-up split in two: a navy panel with the
+   street drawing on the left, today's form on the right. Only the grid
+   changes (never display), so hidden views stay hidden. */
+@media (min-width: 1100px) {
+  .view--center:has(> .auth) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 56px;
+    width: min(100%, 1180px); margin-inline: auto;
+  }
+  .view--center:has(> .auth)::before {
+    content: ''; align-self: stretch; justify-self: stretch; min-height: 560px; border-radius: 28px;
+    background: #052965 url(../img/art/street-on-navy.svg) center 72% / 86% auto no-repeat;
+    animation: art-in 600ms cubic-bezier(.16, 1, .3, 1) both;
+  }
+}
+@keyframes art-in { from { opacity: 0; transform: translateY(16px); } }
+
 /* ---------------------------------------------------------------- stores */
 
 .store-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
