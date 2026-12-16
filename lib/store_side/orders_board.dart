@@ -168,6 +168,14 @@ class _OrdersBoardState extends State<OrdersBoard> {
               if (!drawn.contains(o.id)) o.id,
           };
     _drawnIds = {...?drawn, for (final o in orders) o.id};
+    // Once drawn, a new order is no longer new: build again after this
+    // frame, so a row the list rebuilds later (scrolled away and back)
+    // doesn't glow a second time. The glow already playing carries on.
+    if (fresh.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
     if (orders.isEmpty) {
       return const SideEmpty(
         text: 'No orders right now. New orders ring while this screen is open.',

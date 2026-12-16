@@ -104,4 +104,44 @@ void main() {
     expect(_row('o3'), findsOneWidget);
     expect(tester.hasRunningAnimations, isFalse);
   });
+
+  testWidgets('scrolling a new order away and back does not glow it again', (
+    tester,
+  ) async {
+    // A short screen and a long Done list, so the New section leaves the
+    // list's reach when scrolled to the bottom.
+    await tester.binding.setSurfaceSize(const Size(500, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final orders = FakeOrderRepository();
+    for (var i = 0; i < 12; i++) {
+      orders.put(
+        'done$i',
+        sampleOrder(
+          status: 'pickedUp',
+          payment: {'state': 'received'},
+          updatedAt: DateTime.utc(2026, 12, 15, 1, i),
+        ),
+      );
+    }
+    await tester.pumpWidget(
+      testApp(
+        home: const StoreSideScreen(storeId: 'drip-and-co'),
+        orders: orders,
+        stores: FakeStoreRepository(stores: [sampleStore()]),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _arrive(tester, orders, 'o3', sampleOrder());
+    expect(_glowing, findsOneWidget);
+    await tester.pumpAndSettle();
+
+    final list = find.byType(ListView).first;
+    await tester.drag(list, const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(_row('o3'), findsNothing, reason: 'its section left the list');
+    await tester.drag(list, const Offset(0, 3000));
+    await tester.pump();
+    expect(_row('o3'), findsOneWidget);
+    expect(_glowing, findsNothing);
+  });
 }
