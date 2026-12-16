@@ -22,6 +22,18 @@ html { scrollbar-gutter: stable; }
 }
 
 .owner-note { padding: 32px 0; color: var(--text-2); font-weight: 700; text-align: center; }
+/* While the orders or the menu load: faint columns or rows under today's words, shaped like what is
+   coming. Like the other placeholders, they appear only if loading takes a moment, then pulse gently. */
+#panel-orders .board__body > .owner-note::after {
+  content: ''; display: block; height: 300px; margin-top: 16px;
+  background: url(../img/art/board-skeleton-col.svg) left top / auto 100% space no-repeat;
+  animation: appear .2s .15s both, pulse 1.4s .35s ease-in-out infinite;
+}
+#panel-menu .owner-note::after {
+  content: ''; display: block; max-width: 720px; aspect-ratio: 720 / 232; margin: 16px auto 0;
+  background: url(../img/art/rows-skeleton.svg) center / contain no-repeat;
+  animation: appear .2s .15s both, pulse 1.4s .35s ease-in-out infinite;
+}
 
 /* ---------------------------------------------------------------- pick a store */
 
