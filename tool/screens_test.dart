@@ -15,14 +15,24 @@ import 'package:quickserve/auth/forgot_password_screen.dart';
 import 'package:quickserve/auth/sign_up_screen.dart';
 import 'package:quickserve/auth/welcome_screen.dart';
 import 'package:quickserve/account/change_password_screen.dart';
+import 'package:quickserve/common/clock.dart';
+import 'package:quickserve/order/order_repository.dart';
+import 'package:quickserve/orders/order_track_screen.dart';
 import 'package:quickserve/shell/app_shell.dart';
+import 'package:quickserve/store_side/side_parts.dart';
+import 'package:quickserve/store_side/store_side_screen.dart';
 import 'package:quickserve/stores/product_data.dart';
 import 'package:quickserve/stores/store_data.dart';
 import 'package:quickserve/stores/store_repository.dart';
 import 'package:quickserve/stores/store_screen.dart';
 import 'package:quickserve/theme/app_theme.dart';
+import 'package:quickserve/widgets/placeholders.dart';
+import 'package:quickserve/widgets/plate_loader.dart';
 
 import '../test/support/fake_accounts.dart';
+import '../test/support/fake_orders.dart';
+import '../test/support/fake_stores.dart';
+import '../test/support/sample_orders.dart';
 
 const _phone = Size(390, 844);
 
@@ -57,19 +67,24 @@ Future<void> _loadFonts() async {
   await loader.load();
 }
 
+/// [home] in the app's theme, signed in or out as [repo] says. [stores],
+/// [orders] and a clock stopped at [now] are put around it when given.
 Future<void> _show(WidgetTester tester, AccountRepository repo, Widget home,
-    {Size size = _phone}) async {
+    {Size size = _phone, StoreRepository? stores, OrderRepository? orders, DateTime? now}) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = size * 2;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(AccountScope(
-    repository: repo,
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: buildQuickServeTheme(),
-      home: home,
-    ),
-  ));
+  Widget app = MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: buildQuickServeTheme(),
+    home: home,
+  );
+  if (now != null) app = ClockScope(now: () => now, tick: null, child: app);
+  if (orders != null) app = OrderScope(repository: orders, child: app);
+  if (stores != null) app = StoreScope(repository: stores, child: app);
+  // A fresh start, so no state carries over from the screen shown before.
+  await tester.pumpWidget(const SizedBox.shrink());
+  await tester.pumpWidget(AccountScope(repository: repo, child: app));
   await _settle(tester);
 }
 
@@ -234,5 +249,75 @@ void main() {
   testWidgets('about', (tester) async {
     await _show(tester, FakeAccountRepository(), const AboutPage());
     await _shoot('15_about');
+  });
+
+  // Each waits until its loop stops at the loading cap, the bones still showing.
+  testWidgets('loading screens', (tester) async {
+    final held = HeldStoreRepository();
+    addTearDown(() async {
+      await held.stores.close();
+      await held.menu.close();
+    });
+    await _show(tester, FakeAccountRepository(), const AppShell(initialTab: AppTab.stores),
+        stores: held);
+    await _shoot('27_stores_loading');
+
+    await _show(tester, FakeAccountRepository(), StoreScreen(store: sampleStore()),
+        stores: held, now: DateTime.utc(2026, 12, 15, 2, 0));
+    await _shoot('28_menu_loading');
+
+    await _show(tester, FakeAccountRepository(),
+        const Scaffold(body: SideLoading(text: 'Loading orders…', placeholder: OrderRowsSkeleton())));
+    await _shoot('29_orders_loading');
+
+    await _show(tester, FakeAccountRepository(),
+        const Scaffold(body: WaitingState(text: 'Loading your order…')));
+    await _shoot('30_order_loading');
+  });
+
+  testWidgets('drawings and motion', (tester) async {
+    // Tue 15 Dec 2026, 10:00 AM in Manila.
+    final now = DateTime.utc(2026, 12, 15, 2, 0);
+    FakeStoreRepository oneStore() => FakeStoreRepository(stores: [sampleStore()]);
+
+    await _show(tester, FakeAccountRepository.signedIn(), const AppShell(),
+        stores: oneStore(), orders: FakeOrderRepository(), now: now);
+    await _shoot('31_home_scene');
+
+    await _show(tester, FakeAccountRepository.signedIn(), const AppShell(initialTab: AppTab.orders),
+        stores: oneStore(), orders: FakeOrderRepository(), now: now);
+    await _shoot('32_orders_empty');
+
+    await _show(tester, FakeAccountRepository(), const StoreSideScreen(storeId: 'drip-and-co'),
+        stores: oneStore(), orders: FakeOrderRepository(), now: now);
+    await _shoot('33_board_empty');
+
+    final busy = FakeOrderRepository()
+      ..put('o1', sampleOrder(payment: {'state': 'checking', 'ref': '1234567890123'}))
+      ..put('o2', sampleOrder(status: 'confirmed', payment: {'state': 'received'}))
+      ..put('o3', sampleOrder(status: 'ready', payment: {'state': 'received'}));
+    await _show(tester, FakeAccountRepository(), const StoreSideScreen(storeId: 'drip-and-co'),
+        stores: oneStore(), orders: busy, now: now);
+    await _shoot('34_board_busy');
+
+    // Caught as the order turns Ready, 400 ms in: the new words settled, the
+    // ring and the sparkles on their way out.
+    final track = FakeOrderRepository()
+      ..put('o1', sampleOrder(status: 'preparing', payment: {'state': 'received'}));
+    await _show(tester, FakeAccountRepository.signedIn(), const OrderTrackScreen(orderId: 'o1'),
+        stores: oneStore(), orders: track, now: now);
+    track.put('o1', sampleOrder(status: 'ready', payment: {'state': 'received'}));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await _shoot('35_order_ready');
+
+    // Scrolled to the end: the street comes after everything, the guest's
+    // card included, and scrolls with it.
+    await _show(tester, FakeAccountRepository(), const AppShell(),
+        size: const Size(360, 640), stores: oneStore(), orders: FakeOrderRepository(), now: now);
+    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -2000));
+    await _settle(tester);
+    await _shoot('36_home_small_phone');
   });
 }

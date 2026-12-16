@@ -77,7 +77,8 @@ To redeploy: `npx firebase-tools deploy --only hosting` from the project folder 
 - A product's `optionGroups`: `Size` (any number of sizes; each price is the full price), then up to 7 choice groups such as Sugar or Ice (`{name, min, max, options: [{name, price, default?}]}`; prices are extras). A group is one of: customer must pick one, pick one (optional), pick up to N, or pick at least one, up to N. A product with a single size opens as One price, at that size's price. "Copy these choice groups to every product in …" gives the other products in that section the same groups (the one being edited gets them when you save it) and keeps each product's own sizes. The rules come from `js/lib/choices.js`.
 - `firestore.rules` (one folder up) lets only admins write stores. Anyone may read them.
 - An invite is `invites/{code}`: `{storeId, createdBy, createdAt, expiresAt, usedBy: null}`. Codes are 8 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no I, O, 0 or 1). When the owner types it, the app marks it used and adds `members/{storeId}_{uid}`, in one step. Only admins can make invites.
-- Moving between the three pages animates: the bar and the QuickServe mark stay put while the page underneath fades and settles. On the landing page, parts rise in as they come into view. With "reduce motion" turned on in the system settings, nothing moves. Without JavaScript every part of the landing page still shows.
+- Moving between the three pages animates: the bar and the QuickServe mark stay put while the page underneath fades and settles. On the landing page, parts rise in as they come into view. While `/store` and `/manage` open, they show the QuickServe plate with a turning dashed rim, and while orders or a menu load, faint placeholders in their shape. Empty places get drawings in the app's style: a street of shops beside the landing page's store list and in the navy panel next to sign-in and sign-up on wide screens, and a counter with a bell on an empty board. The loading pictures and drawings are CSS plus SVG files in `img/art/`. With "reduce motion" turned on in the system settings, nothing moves except the opening plate's dashed rim, which keeps turning slowly. Without JavaScript every part of the landing page still shows.
+- `node tools/shots.mjs` takes screenshots of the pages, these pictures included, into `../build/web-shots/` (`--reduce` for reduce motion, `--only <name>` for one). It runs the local server and Edge or Chrome on its own.
 
 ## Files
 
@@ -91,7 +92,8 @@ Products/
     lib/        shared pieces, below
     firebase/   firebase-public.js
   img/  fonts/  downloads/                              pictures, the Nunito font, the app file
-  tools/      serve.mjs, publish-apk.mjs, start.cmd     run on this computer; never put online
+  tools/      serve.mjs, shots.mjs, publish-apk.mjs,    run on this computer; never put online
+              start.cmd
   test/                                                 run: node --test "test/*.test.mjs"
 ```
 
