@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/brand.dart';
 import '../theme/transitions.dart';
 
 /// Presses [child] in a touch ([BrandMotion.pressScale]) while a finger is
@@ -127,6 +128,80 @@ class _BumpOnChangeState extends State<BumpOnChange>
   @override
   Widget build(BuildContext context) =>
       ScaleTransition(scale: _scale, child: widget.child);
+}
+
+/// A royal ring that grows out from behind [child], 22 to 40 px across while
+/// it fades away, [BrandMotion.pulses] times over [BrandMotion.pulse] each,
+/// and is then gone. It plays once, from when it is first built; a rebuild
+/// doesn't start it again. Painted behind [child], with no layer of its own.
+/// Nothing with reduce motion.
+class PulseRing extends StatefulWidget {
+  const PulseRing({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<PulseRing> createState() => _PulseRingState();
+}
+
+class _PulseRingState extends State<PulseRing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ring = AnimationController(
+    vsync: this,
+    duration: BrandMotion.pulse * BrandMotion.pulses,
+  );
+  bool _started = false;
+  bool _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    if (_still) {
+      _ring.stop();
+    } else if (!_started) {
+      _ring.forward();
+    }
+    _started = true;
+  }
+
+  @override
+  void dispose() {
+    _ring.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _still ? null : _RingPainter(_ring),
+    child: widget.child,
+  );
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.ring) : super(repaint: ring);
+
+  final Animation<double> ring;
+
+  static const _stroke = 3.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (ring.isDismissed || ring.isCompleted) return;
+    final t = ring.value * BrandMotion.pulses % 1;
+    final across = 22 + 18 * Curves.easeOut.transform(t);
+    canvas.drawCircle(
+      size.center(Offset.zero),
+      (across - _stroke) / 2,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _stroke
+        ..color = Brand.royal.withValues(alpha: 0.35 * (1 - t)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.ring != ring;
 }
 
 /// Builds a drawing at `t`, which runs once from 0 to 1 in a straight line

@@ -4,6 +4,9 @@ import '../order/order_draft.dart' show choiceLabel;
 import '../order/order_record.dart';
 import '../stores/product_data.dart';
 import '../theme/brand.dart';
+import '../theme/transitions.dart';
+import '../widgets/micro_motion.dart';
+import '../widgets/sparkle_burst.dart';
 
 /// An order's status in a small pill, as the lists show it ("Preparing").
 class StatusChip extends StatelessWidget {
@@ -44,30 +47,82 @@ class OrderSteps extends StatelessWidget {
     'Picked up',
   ];
 
+  /// Ready for pickup, which sparkles when it comes, and Picked up, where
+  /// nothing is left to wait for.
+  static const _ready = 3;
+  static const _pickedUp = 4;
+
+  // In a layer of its own: the ring, the sparkles and the hops repaint only
+  // the steps, not the whole screen.
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (var i = 0; i < labels.length; i++)
-        _Step(label: labels[i], done: i < current, now: i == current),
-    ],
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < labels.length; i++)
+          _Step(
+            label: labels[i],
+            done: i < current,
+            now: i == current,
+            ready: i == _ready,
+            pulse: i == current && current != _pickedUp,
+          ),
+      ],
+    ),
   );
 }
 
+/// One step. Its dot hops when it gets its tick, pulses while the order
+/// waits on it ([pulse]) and, on Ready for pickup ([ready]), sparkles when
+/// the order gets there.
 class _Step extends StatelessWidget {
-  const _Step({required this.label, required this.done, required this.now});
+  const _Step({
+    required this.label,
+    required this.done,
+    required this.now,
+    required this.ready,
+    required this.pulse,
+  });
 
   final String label;
   final bool done;
   final bool now;
+  final bool ready;
+  final bool pulse;
 
   @override
   Widget build(BuildContext context) {
     final reached = done || now;
+    Widget dot = Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: reached ? Brand.royal : Brand.paperLight,
+        border: Border.all(color: reached ? Brand.royal : Brand.mist, width: 2),
+      ),
+      child: done
+          ? const Icon(Icons.check_rounded, size: 14, color: Brand.paperLight)
+          : (now
+                ? Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Brand.paperLight,
+                    ),
+                  )
+                : null),
+    );
+    if (pulse) dot = PulseRing(child: dot);
+    if (ready) dot = SparkleBurst(active: now, child: dot);
     return Semantics(
       label: '$label, ${now ? 'now' : (done ? 'done' : 'to come')}',
       excludeSemantics: true,
-      child: Container(
+      child: AnimatedContainer(
+        duration: brandDuration(context, BrandMotion.settle),
+        curve: Curves.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: now ? Brand.skyLight : null,
@@ -75,35 +130,8 @@ class _Step extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 22,
-              height: 22,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: reached ? Brand.royal : Brand.paperLight,
-                border: Border.all(
-                  color: reached ? Brand.royal : Brand.mist,
-                  width: 2,
-                ),
-              ),
-              child: done
-                  ? const Icon(
-                      Icons.check_rounded,
-                      size: 14,
-                      color: Brand.paperLight,
-                    )
-                  : (now
-                        ? Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Brand.paperLight,
-                            ),
-                          )
-                        : null),
-            ),
+            // Always first in the row, so it lives on to see its tick come.
+            BumpOnChange(value: done, child: dot),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

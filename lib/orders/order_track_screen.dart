@@ -8,6 +8,7 @@ import '../order/pickup.dart';
 import '../stores/store_data.dart';
 import '../stores/store_repository.dart';
 import '../theme/brand.dart';
+import '../theme/transitions.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/plate_loader.dart';
 import 'order_again.dart';
@@ -217,10 +218,20 @@ class _OrderView extends StatelessWidget {
             _Note(note),
             const SizedBox(height: 16),
           ],
-          Text(
-            order.headline,
-            textAlign: TextAlign.center,
-            style: Brand.text(24, weight: 900, color: Brand.navy, height: 1.2),
+          // A new status's words fade in over the old ones.
+          AnimatedSwitcher(
+            duration: brandDuration(context, BrandMotion.settle),
+            child: Text(
+              order.headline,
+              key: ValueKey(order.headline),
+              textAlign: TextAlign.center,
+              style: Brand.text(
+                24,
+                weight: 900,
+                color: Brand.navy,
+                height: 1.2,
+              ),
+            ),
           ),
           if (!ended) ...[const SizedBox(height: 16), _Code(order.code)],
           if (paying) ...[
