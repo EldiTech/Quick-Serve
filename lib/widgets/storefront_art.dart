@@ -431,3 +431,26 @@ class StorefrontPainter extends CustomPainter {
   @override
   bool shouldRepaint(StorefrontPainter old) => false;
 }
+
+/// The small storefront ([StorefrontPainter] with `simple`) [width] wide,
+/// for a menu with nothing on it yet. Still: it never moves. Only a
+/// picture: it takes no taps and screen readers skip it.
+class SimpleStorefrontArt extends StatelessWidget {
+  const SimpleStorefrontArt({super.key, this.width = 200});
+
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    const design = StorefrontPainter.simpleSize;
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: SizedBox(
+          width: width,
+          height: width * design.height / design.width,
+          child: const CustomPaint(painter: StorefrontPainter(simple: true)),
+        ),
+      ),
+    );
+  }
+}

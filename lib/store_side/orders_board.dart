@@ -11,6 +11,7 @@ import '../order/pickup.dart';
 import '../orders/order_parts.dart';
 import '../stores/product_data.dart';
 import '../theme/brand.dart';
+import '../widgets/counter_bell_art.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/placeholders.dart';
 import 'side_parts.dart';
@@ -147,8 +148,9 @@ class _OrdersBoardState extends State<OrdersBoard> {
       );
     }
     if (orders.isEmpty) {
-      return const SideNote(
-        'No orders right now. New orders ring while this screen is open.',
+      return const SideEmpty(
+        text: 'No orders right now. New orders ring while this screen is open.',
+        art: CounterBellArt(),
       );
     }
     final now = ClockScope.nowOf(context);

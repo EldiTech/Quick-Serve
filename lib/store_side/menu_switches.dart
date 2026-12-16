@@ -8,6 +8,7 @@ import '../theme/brand.dart';
 import '../widgets/page_controls.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/placeholders.dart';
+import '../widgets/storefront_art.dart';
 import 'owner_repository.dart';
 import 'side_parts.dart';
 
@@ -123,7 +124,12 @@ class _MenuSwitchesState extends State<MenuSwitches> {
         placeholder: SwitchRowsSkeleton(),
       );
     }
-    if (menu.isEmpty) return const SideNote('No items on the menu yet.');
+    if (menu.isEmpty) {
+      return const SideEmpty(
+        text: 'No items on the menu yet.',
+        art: SimpleStorefrontArt(),
+      );
+    }
     final pages = pageCount(menu.length, ownerMenuPageSize);
     final page = _page.clamp(1, pages);
     // This page's items, by section, in the order their first item comes

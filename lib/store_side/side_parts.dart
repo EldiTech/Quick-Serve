@@ -76,3 +76,41 @@ class SideLoading extends StatelessWidget {
     children: [SideNote(text), const SizedBox(height: 12), placeholder],
   );
 }
+
+/// A list with nothing in it: [art] if given, 16 px, then [text] in
+/// [SideNote]'s style, in the middle of the screen. It scrolls when the
+/// screen is too short for it.
+class SideEmpty extends StatelessWidget {
+  const SideEmpty({super.key, required this.text, this.art});
+
+  final String text;
+  final Widget? art;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: constraints.hasBoundedWidth ? constraints.maxWidth : 0,
+          minHeight: constraints.hasBoundedHeight ? constraints.maxHeight : 0,
+        ),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (art case final art?) ...[art, const SizedBox(height: 16)],
+                Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: Brand.text(16, weight: 700, color: Brand.slate),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

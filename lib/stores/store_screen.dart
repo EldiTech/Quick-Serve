@@ -14,6 +14,7 @@ import '../widgets/paper_backdrop.dart';
 import '../widgets/placeholders.dart';
 import '../widgets/store_card.dart' show OpenStatusText, categoryIcon;
 import '../widgets/store_tile.dart';
+import '../widgets/storefront_art.dart';
 import 'open_status.dart';
 import 'product_data.dart';
 import 'product_picture.dart';
@@ -306,6 +307,7 @@ class _StoreScreenState extends State<StoreScreen> with LiveStore<StoreScreen> {
           const _Message(
             title: 'No products yet.',
             body: "This store hasn't added its menu. Check back soon.",
+            art: true,
           ),
         ),
       ];
@@ -1306,6 +1308,7 @@ class _Message extends StatelessWidget {
     required this.body,
     this.action,
     this.onAction,
+    this.art = false,
   });
 
   final String title;
@@ -1313,9 +1316,16 @@ class _Message extends StatelessWidget {
   final String? action;
   final VoidCallback? onAction;
 
+  /// Whether the small storefront drawing sits above the title.
+  final bool art;
+
   @override
   Widget build(BuildContext context) => Column(
     children: [
+      if (art) ...[
+        const SimpleStorefrontArt(width: 180),
+        const SizedBox(height: 12),
+      ],
       Text(
         title,
         textAlign: TextAlign.center,
