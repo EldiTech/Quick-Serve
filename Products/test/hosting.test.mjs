@@ -3,7 +3,7 @@
 // stylesheet each page loads.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, normalize, relative } from 'node:path';
 
@@ -56,4 +56,9 @@ test('the check sees what hosting leaves out', () => {
   assert.ok(leftOut('tools/serve.mjs'));
   assert.ok(leftOut('downloads/QuickServe.apk'));
   assert.ok(!leftOut('js/lib/stores.js'));
+});
+
+test('every picture in img/art is published', () => {
+  const art = existsSync(join(root, 'img/art')) ? readdirSync(join(root, 'img/art')) : [];
+  assert.deepEqual(art.map((f) => `img/art/${f}`).filter(leftOut), []);
 });

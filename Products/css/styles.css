@@ -472,13 +472,22 @@ input[type='number'].input { font-variant-numeric: tabular-nums; }
 .spinner--lg { width: 36px; height: 36px; border-width: 4px; }
 
 .boot { display: grid; justify-items: center; gap: 22px; color: var(--text-2); font-weight: 700; animation: appear .3s .35s both; }
-/* The opening screen: the QuickServe mark on white, breathing slowly inside a ring that turns. */
-.boot__mark { position: relative; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: #fff; }
-.boot__mark img { width: 46px; height: auto; animation: breathe 2s ease-in-out infinite; }
+/* The opening screen: the app's plate loader. The QuickServe mark dashes back and forth on a white
+   plate with a mist ring, a dashed royal rim turns once every 9.6 s, and three sparkles twinkle. */
+.boot__mark {
+  position: relative; display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%;
+  background: #fff; box-shadow: inset 0 0 0 6px #C6D6F2, var(--shadow-hover);
+}
+.boot__mark img { position: relative; width: 76px; height: auto; animation: dash 2.4s ease-in-out infinite; }
 .boot__mark::before {
-  content: ''; position: absolute; inset: -9px; border-radius: 50%;
-  border: 3px solid var(--sky-light); border-top-color: var(--navy);
-  animation: spin .9s linear infinite;
+  content: ''; position: absolute; inset: 14px;
+  background: url(../img/art/plate-rim.svg) center / contain no-repeat;
+  animation: spin 9.6s linear infinite;
+}
+.boot__mark::after {
+  content: ''; position: absolute; inset: -18px;
+  background: url(../img/art/plate-sparkles.svg) center / contain no-repeat;
+  animation: twinkle 2.4s ease-in-out infinite;
 }
 
 /* Placeholders while a list loads: they show only if loading takes a moment. Each grey block has a soft
@@ -831,7 +840,8 @@ dialog.modal::backdrop { background: rgba(3, 26, 69, .5); animation: fade-in var
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { opacity: .55; } }
 @keyframes shimmer { to { transform: translateX(100%); } }
-@keyframes breathe { 50% { transform: scale(1.07); } }
+@keyframes dash { 0%, 100% { transform: translateX(-6px) rotate(2.3deg); } 50% { transform: translateX(6px) rotate(-2.3deg); } }
+@keyframes twinkle { 50% { opacity: .4; transform: scale(.94); } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes view-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes appear { from { opacity: 0; } }
@@ -857,8 +867,10 @@ html.is-leaving body { opacity: 0; transition: opacity 160ms var(--ease); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; }
-  .spinner, .btn.is-busy::before, .boot__mark::before { animation: spin 1.6s linear infinite !important; }
-  .boot__mark img { animation: none !important; }
+  .spinner, .btn.is-busy::before { animation: spin 1.6s linear infinite !important; }
+  /* The opening plate's rim keeps turning slowly, so the page still shows it is working. */
+  .boot__mark::before { animation: spin 9.6s linear infinite !important; }
+  .boot__mark img, .boot__mark::after { animation: none !important; }
   .store-card:hover { transform: none; }
 }
 
