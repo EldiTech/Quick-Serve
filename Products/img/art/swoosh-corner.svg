@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 300" width="460" height="300">
+<!-- The logo's brush swoosh, sweeping in from the bottom-right corner. -->
+<g stroke-linecap="round" stroke-linejoin="round">
+<path d="M30 300Q339.97 298.28 460 24Q260.03 173.72 30 300Z" fill="#D6E5FC"/>
+<path d="M150 296Q357.22 230.53 454 110Q346.78 213.47 150 296Z" fill="#8DB3EE"/>
+</g>
+</svg>

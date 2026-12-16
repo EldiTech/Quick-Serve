@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 240" width="340" height="240">
+<!-- A counter with a bell and a steaming cup: the app's CounterBellPainter at rest. -->
+<g stroke-linecap="round" stroke-linejoin="round">
+<circle cx="170" cy="118" r="104" fill="#D6E5FC" fill-opacity="0.7"/>
+<rect x="26" y="160" width="288" height="74" fill="#E3ECFB"/>
+<rect x="26" y="176" width="288" height="14" fill="#1D4FA3"/>
+<rect x="26" y="160" width="288" height="74" fill="none" stroke="#052965" stroke-width="3.5"/>
+<rect x="16" y="146" width="308" height="14" rx="5" fill="#FFFFFF" stroke="#052965" stroke-width="3.5"/>
+<rect x="70" y="134" width="76" height="12" rx="4" fill="#FFFFFF" stroke="#052965" stroke-width="3.5"/>
+<path d="M78 134A30 40 0 0 1 138 134Z" fill="#1D4FA3"/>
+<path d="M89.29 119.47A21 32 0 0 1 101.51 103.57" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-opacity="0.55"/>
+<path d="M78 134A30 40 0 0 1 138 134Z" fill="none" stroke="#052965" stroke-width="3.5"/>
+<rect x="105" y="86" width="6" height="9" fill="#052965"/>
+<circle cx="108" cy="84" r="6" fill="#052965"/>
+<path d="M210 76L262 76L255 146L217 146Z" fill="#FFFFFF" stroke="#052965" stroke-width="3.5"/>
+<path d="M212.2 98L259.8 98L257 126L215 126Z" fill="#1D4FA3" stroke="#052965" stroke-width="3"/>
+<g fill="#FFFFFF"><circle cx="230.8" cy="109.6" r="4.8"/><circle cx="236" cy="107.2" r="5.2"/><circle cx="241.2" cy="109.6" r="4.8"/><rect x="230.8" y="110.4" width="10.4" height="11.6" rx="0.8"/></g>
+<rect x="214" y="58" width="44" height="9" rx="4" fill="#FFFFFF" stroke="#052965" stroke-width="3.5"/>
+<rect x="204" y="66" width="64" height="12" rx="4" fill="#FFFFFF" stroke="#052965" stroke-width="3.5"/>
+<path d="M228 52C222 42 234 34 228 22M244 50C250 42 238 36 244 26" fill="none" stroke="#8DB3EE" stroke-width="3"/>
+<path d="M302 38.98Q303.26 46.74 309.04 48Q303.26 49.26 302 57.02Q300.74 49.26 294.96 48Q300.74 46.74 302 38.98Z" fill="#1D4FA3"/>
+<path d="M40 69.44Q40.92 75.08 45.12 76Q40.92 76.92 40 82.56Q39.08 76.92 34.88 76Q39.08 75.08 40 69.44Z" fill="#E99A4F"/>
+</g>
+</svg>

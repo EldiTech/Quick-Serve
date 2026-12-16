@@ -93,8 +93,21 @@ html { scrollbar-gutter: stable; }
 @media (min-width: 600px) and (max-width: 999px) {
   .board__list { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 }
-.board__none { margin: 0 4px 4px; font-size: var(--fs-small); font-weight: 700; color: var(--text-3); }
+/* An empty column: "None" in a dashed tray where its cards would go. */
+.board__none {
+  margin: 0 4px 4px; padding: 20px 12px; border: 2px dashed var(--line-strong); border-radius: var(--r-md);
+  font-size: var(--fs-small); font-weight: 700; color: var(--text-3); text-align: center;
+}
 .board__empty { margin-bottom: 16px; padding: 32px 24px; }
+/* No orders at all (not a search that found none): the counter drawing above the same sentence. It
+   stays still: the board redraws every minute. */
+#panel-orders .board__tools:has(.search__input:placeholder-shown) ~ .board__body > .board__empty {
+  min-height: 360px; display: grid; place-content: center;
+}
+#panel-orders .board__tools:has(.search__input:placeholder-shown) ~ .board__body > .board__empty::before {
+  content: ''; display: block; width: 220px; aspect-ratio: 340 / 240; margin: 0 auto 16px;
+  background: url(../img/art/counter-bell.svg) center / contain no-repeat;
+}
 .board__problem { margin: 24px auto; }
 
 .order-card {
@@ -241,4 +254,17 @@ dialog.receipt-big { width: fit-content; min-width: min(360px, calc(100vw - 32px
 @media (max-width: 560px) {
   .settings-card { padding: 20px; }
   .settings .field-row { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------------------------------------------------------------- corner swoosh */
+
+/* A wide screen's working views get the logo's brush swoosh in the bottom-right corner, fixed, under
+   everything: html has no background, so it sits above the page colour and below all content. */
+@media (min-width: 760px) {
+  body:is([data-view="store"], [data-view="unlinked"], [data-view="pick"], [data-view="problem"])::after {
+    content: ''; position: fixed; right: 0; bottom: 0; z-index: -1;
+    width: min(38vw, 460px); aspect-ratio: 460 / 300;
+    background: url(../img/art/swoosh-corner.svg) right bottom / contain no-repeat;
+    pointer-events: none;
+  }
 }
