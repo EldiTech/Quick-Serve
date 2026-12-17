@@ -31,6 +31,8 @@ const str = (v) => (typeof v === 'string' ? v : '');
 const strOrNull = (v) => (typeof v === 'string' ? v : null);
 const int = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : 0);
 const time = (v) => (v && typeof v.toDate === 'function' ? v.toDate() : null);
+/** A count: a whole number, 0 when missing, not a number or below 0. */
+const count = (v) => Math.max(0, int(v));
 
 function options(value) {
   if (!Array.isArray(value)) return [];
@@ -67,6 +69,7 @@ export function orderOf(id, data) {
   const pickup = isMap(d.pickup) ? d.pickup : {};
   const payment = isMap(d.payment) ? d.payment : null;
   const items = Array.isArray(d.items) ? d.items.map(item).filter(Boolean) : [];
+  const chat = isMap(d.chat) ? d.chat : {};
   return {
     id,
     uid: str(d.uid),
@@ -87,10 +90,24 @@ export function orderOf(id, data) {
     updatedAt: time(d.updatedAt),
     code: pickupCode(id),
     itemCount: items.reduce((n, i) => n + i.qty, 0),
+    chatCount: count(chat.count),
+    customerUnread: count(chat.customerUnread),
+    storeUnread: count(chat.storeUnread),
   };
 }
 
 export const isCurrent = (order) => CURRENT.includes(order.status);
+
+/** The steps an order's chat is open in: from payment confirmed until it's picked up. */
+export const CHAT_OPEN = ['confirmed', 'preparing', 'ready'];
+export const chatOpen = (order) => CHAT_OPEN.includes(order.status);
+/** The chat can be opened: it's open, or it has closed with messages in it. */
+export const hasChat = (order) => chatOpen(order) || order.chatCount > 0;
+
+/** A receipt the store hasn't checked yet. */
+export const receiptWaiting = (o) => o.status === 'sent' && o.payment === 'checking';
+/** The store should look at it: a receipt waiting, or messages it hasn't read. */
+export const needsLook = (o) => receiptWaiting(o) || o.storeUnread > 0;
 
 const LATER_CHIPS = {
   confirmed: 'Payment confirmed',
@@ -238,15 +255,17 @@ export function mergeOrders(a, b) {
 }
 
 /**
- * A new order arrived, or a receipt came in, since `seen` (id → {status, payment}).
- * Never on the first list (seen null).
+ * A new order arrived, a receipt came in, or the customer wrote in a chat,
+ * since `seen` (id → {status, payment, storeUnread}). Reading messages
+ * doesn't ring. Never on the first list (seen null).
  */
 export function shouldRing(seen, orders) {
   if (!seen) return false;
   return orders.some((o) => {
     const before = seen.get(o.id);
     if (!before) return o.status === 'sent';
-    return o.payment === 'checking' && before.payment !== 'checking';
+    return (o.payment === 'checking' && before.payment !== 'checking')
+      || o.storeUnread > (before.storeUnread ?? 0);
   });
 }
 

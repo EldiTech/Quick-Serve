@@ -136,3 +136,45 @@ test('the receipt is loaded again while the order is sent, not for later status 
   assert.equal(o.receiptKey(paid('confirmed', '2026-12-14T01:10:00Z')), o.receiptKey(paid('ready', '2026-12-14T01:30:00Z')));
   assert.notEqual(o.receiptKey(paid('ready', '2026-12-14T01:30:00Z')), first);
 });
+
+test('orderOf reads chat counts; an old order has none', () => {
+  const x = order('a', { chat: { count: 2, storeUnread: 1 } });
+  assert.deepEqual([x.chatCount, x.customerUnread, x.storeUnread], [2, 0, 1]);
+  const old = order('b');
+  assert.deepEqual([old.chatCount, old.customerUnread, old.storeUnread], [0, 0, 0]);
+  const bad = order('c', { chat: { count: -3, customerUnread: 'x', storeUnread: 2.7 } });
+  assert.deepEqual([bad.chatCount, bad.customerUnread, bad.storeUnread], [0, 0, 2]);
+  assert.equal(order('d', { chat: 'many' }).chatCount, 0);
+});
+
+test('the chat is open from payment confirmed to ready; after, it shows only with messages', () => {
+  assert.deepEqual(o.CHAT_OPEN, ['confirmed', 'preparing', 'ready']);
+  assert.equal(o.chatOpen(order('a', { status: 'ready' })), true);
+  assert.equal(o.chatOpen(order('a', { status: 'pickedUp' })), false);
+  assert.equal(o.chatOpen(order('a')), false);
+  assert.equal(o.hasChat(order('a', { status: 'confirmed' })), true);
+  assert.equal(o.hasChat(order('a', { status: 'pickedUp', chat: { count: 2 } })), true);
+  assert.equal(o.hasChat(order('a', { status: 'pickedUp' })), false);
+  assert.equal(o.hasChat(order('a')), false);
+});
+
+test('a rise in unread messages rings; reading them does not', () => {
+  const seen = new Map([['a', { status: 'confirmed', payment: 'received', storeUnread: 0 }]]);
+  assert.equal(o.shouldRing(seen, [order('a', { status: 'confirmed', chat: { storeUnread: 1 } })]), true);
+  const read = new Map([['a', { status: 'confirmed', payment: 'received', storeUnread: 1 }]]);
+  assert.equal(o.shouldRing(read, [order('a', { status: 'confirmed', chat: { storeUnread: 0 } })]), false);
+  // An entry from before the chat existed counts as none unread.
+  const old = new Map([['a', { status: 'confirmed', payment: 'received' }]]);
+  assert.equal(o.shouldRing(old, [order('a', { status: 'confirmed', chat: { storeUnread: 1 } })]), true);
+});
+
+test('needsLook: a receipt waiting or an unread chat', () => {
+  assert.equal(o.needsLook(order('a', { payment: { state: 'checking' } })), true);
+  assert.equal(o.needsLook(order('a', {
+    status: 'preparing', payment: { state: 'received' }, chat: { count: 1, storeUnread: 1 },
+  })), true);
+  assert.equal(o.needsLook(order('a', {
+    status: 'preparing', payment: { state: 'received' }, chat: { count: 1 },
+  })), false);
+  assert.equal(o.needsLook(order('a')), false);
+});
