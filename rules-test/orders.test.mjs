@@ -1,6 +1,7 @@
 // The Firestore rules for orders, receipts, the chat on each order, store
 // settings and invite claims, run against the emulator. See README.md for
 // how to run them.
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import {
@@ -19,12 +20,17 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
+// The website's own reading of an order and its message counts, so the send
+// below is the one the website makes (the app's is the same shape).
+import { chatBump } from '../Products/js/lib/chat.js';
+import { chatOpen, orderOf } from '../Products/js/lib/orders.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const CURRENT = ['sent', 'confirmed', 'preparing', 'ready'];
@@ -614,4 +620,42 @@ test("chat changes can't stamp updatedAt or touch anything else", async () => {
   await assertFails(updateDoc(doc(as('owner'), 'orders/o1'),
     { 'chat.storeUnread': 0, status: 'pickedUp' }));
   await assertFails(updateDoc(doc(as('alice'), 'orders/o1'), { 'chat.extra': 1 }));
+});
+
+/**
+ * A message sent as the apps send it (the website's sendChat, the app's
+ * sendMessage): one transaction that reads the message, then the order, and
+ * writes both only while the chat is open. 'sent', 'saved' (this id is
+ * already there) or 'closed'.
+ */
+function sendLikeTheApps(uid, orderId, id, from, text) {
+  const db = as(uid);
+  const messageRef = doc(db, 'orders', orderId, 'messages', id);
+  const orderRef = doc(db, 'orders', orderId);
+  return runTransaction(db, async (tx) => {
+    const saved = await tx.get(messageRef);
+    const snap = await tx.get(orderRef);
+    if (saved.exists()) return 'saved';
+    const order = orderOf(snap.id, snap.data());
+    if (!chatOpen(order)) return 'closed';
+    tx.set(messageRef, { from, uid, text, createdAt: serverTimestamp() });
+    tx.update(orderRef, chatBump(order, from));
+    return 'sent';
+  });
+}
+
+test('chat: sent as the apps send it; a retry of the same message and a closed chat write nothing', async () => {
+  await seedOrder('o1', paidAt('preparing'));
+  await seedOrder('o2', paidAt('pickedUp'));
+  assert.equal(await assertSucceeds(sendLikeTheApps('alice', 'o1', 'm1', 'customer', 'On my way')), 'sent');
+  assert.equal(await assertSucceeds(sendLikeTheApps('alice', 'o1', 'm1', 'customer', 'On my way')), 'saved');
+  assert.equal(await assertSucceeds(sendLikeTheApps('owner', 'o1', 'm2', 'store', 'Almost ready')), 'sent');
+  assert.equal(await assertSucceeds(sendLikeTheApps('owner', 'o2', 'm1', 'store', 'Hi')), 'closed');
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    assert.deepEqual((await getDoc(doc(db, 'orders/o1'))).data().chat,
+      { count: 2, customerUnread: 1, storeUnread: 1 });
+    assert.equal((await getDocs(collection(db, 'orders/o1/messages'))).size, 2);
+    assert.equal((await getDocs(collection(db, 'orders/o2/messages'))).size, 0);
+  });
 });
