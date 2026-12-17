@@ -69,8 +69,10 @@ after(async () => {
   await env?.cleanup();
 });
 
-/** Firestore as [uid] (alice and bob are customers; owner runs Drip & Co). */
-const as = (uid) => env.authenticatedContext(uid).firestore();
+/** Firestore as [uid] (alice and bob are customers; owner runs Drip & Co),
+ *  with a confirmed email unless [verified] is false. */
+const as = (uid, { verified = true } = {}) =>
+  env.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: verified }).firestore();
 
 /** Keys set to undefined are left out. */
 const without = (data) =>
@@ -155,6 +157,10 @@ test('create refused: store paused', async () => {
 test("create refused: in someone else's name", async () => {
   await assertFails(setDoc(doc(as('alice'), 'orders/new1'), newOrder({ uid: 'bob' })));
   await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'orders/new1'), newOrder()));
+});
+
+test('create refused: an email not yet confirmed', async () => {
+  await assertFails(setDoc(doc(as('alice', { verified: false }), 'orders/new1'), newOrder()));
 });
 
 test('create refused: a pickup time in the past, or over 40 days ahead', async () => {

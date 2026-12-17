@@ -379,7 +379,9 @@ service cloud.firestore {
       // store (storeId ==) that the person owns.
       allow list: if signedIn()
         && (resource.data.uid == request.auth.uid || isMember(resource.data.storeId));
-      allow create: if signedIn() && validOrder(request.resource.data);
+      // Only from a confirmed email (the app asks for it before sending).
+      allow create: if signedIn() && request.auth.token.email_verified == true
+        && validOrder(request.resource.data);
       allow update: if sendsProof(orderId) || cancels() || confirmsPayment() || rejectsPayment()
         || storeMoves('confirmed', 'preparing') || storeMoves('preparing', 'ready')
         || storeMoves('ready', 'pickedUp') || declines();

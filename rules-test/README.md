@@ -34,6 +34,8 @@ PATH="/c/Program Files/Eclipse Adoptium/jdk-21.0.13.10002-hotspot/bin:$PATH" \
   "node --test rules-test/orders.test.mjs"
 ```
 
+Newer Firebase tools (15 and up) need Java 25. With Java 21, write `firebase-tools@14` in place of `firebase-tools` in the command above.
+
 The `PATH=` part is only needed in a terminal that was already open when Java was installed. Your Java folder's name may differ; check it with:
 
 ```
