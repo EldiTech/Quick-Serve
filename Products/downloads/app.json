@@ -1,8 +1,8 @@
 {
   "file": "QuickServe.apk",
   "version": "1.0.0",
-  "sizeBytes": 63207027,
-  "builtAt": "2026-12-17T07:37:46.084Z",
+  "sizeBytes": 63207175,
+  "builtAt": "2026-12-17T07:57:33.505Z",
   "minAndroid": "7.0",
-  "sha256": "c5a85806a80b74d20eae2e2ce215fcf069856f94fbbfbd223246d3a32a3c73bc"
+  "sha256": "0cfaccb5a51b7ea22630daec3ec58029c134b614a643e364c79b5a7eb77591d9"
 }
