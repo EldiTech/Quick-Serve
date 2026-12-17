@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../account/account.dart';
+import '../account/confirm_email.dart';
 import '../common/clock.dart';
 import '../device/device_services.dart';
 import '../order/live_store.dart';
@@ -64,6 +66,20 @@ class _StoreScreenState extends State<StoreScreen> with LiveStore<StoreScreen> {
   String? _section; // products: one section, or null for all
   var _availableOnly = false;
   String? _group; // add-ons: one group, or null for all
+
+  @override
+  void initState() {
+    super.initState();
+    // Signed in but the email isn't confirmed: say so as the store opens,
+    // before they fill a bag they can't send. The menu stays open to look at.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final user = AccountScope.userOf(context);
+      if (user != null && !user.emailVerified) {
+        checkEmailConfirmed(context, then: 'You can still look at the menu.');
+      }
+    });
+  }
 
   @override
   void dispose() {

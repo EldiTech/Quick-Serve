@@ -371,5 +371,18 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Place order · ₱98'));
     await _settle(tester);
     await _shoot('40_checkout_confirm_email');
+
+    // Opening a store with the email not yet confirmed.
+    await _show(
+      tester,
+      FakeAccountRepository.signedIn(verified: false),
+      StoreScreen(store: sampleStore()),
+      stores: FakeStoreRepository(stores: [sampleStore()], menus: {
+        'drip-and-co': [const Product(id: 'latte', name: 'Iced Latte', price: 98)],
+      }),
+      orders: FakeOrderRepository(),
+      now: now,
+    );
+    await _shoot('41_store_confirm_email');
   });
 }
