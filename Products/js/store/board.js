@@ -1,6 +1,6 @@
 // The Orders tab: the store's orders, live, in five columns: New, To prepare,
-// Preparing, Ready, Done today. Rings when an order arrives or a receipt
-// comes in while the page is open. Same queries as the app
+// Preparing, Ready, Done today. Rings when an order arrives, a receipt comes
+// in or a customer writes in an order's chat, while the page is open. Same queries as the app
 // (lib/order/order_repository.dart watchStoreOrders).
 
 import {
@@ -8,8 +8,9 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 import {
   orderOf, mergeOrders, boardSections, storeChip, pickupShort, itemCount, pesos, shouldRing,
-  manilaMidnight, CURRENT,
+  manilaMidnight, needsLook, receiptWaiting, CURRENT,
 } from '../lib/orders.js';
+import { unreadLabel } from '../lib/chat.js';
 import { h, show, icon } from '../lib/dom.js';
 import { ring, allowSound } from '../lib/ring.js';
 import { openOrder, closeOrder } from './order-panel.js';
@@ -25,16 +26,13 @@ const CHIP_TONE = {
   Cancelled: 'chip--plain',
 };
 
-/** A receipt the store hasn't checked yet. */
-const receiptWaiting = (o) => o.status === 'sent' && o.payment === 'checking';
-
 export function mountBoard(el, ctx) {
   const { db, storeId } = ctx;
   let current = null;   // first query's orders, null until it answers
   let recent = null;    // second query's
   let orders = null;    // merged, null until both answered
   let error = false;
-  let seen = null;      // id -> {status, payment}, null until the first list
+  let seen = null;      // id -> {status, payment, storeUnread}, null until the first list
   let midnight = manilaMidnight(new Date());
   let stopCurrent = null;
   let stopRecent = null;
@@ -94,7 +92,8 @@ export function mountBoard(el, ctx) {
     if (shouldRing(seen, list)) {
       ring().then((played) => { if (!played) show(soundButton, true); });
     }
-    seen = new Map([...(seen ?? []), ...list.map((o) => [o.id, { status: o.status, payment: o.payment }])]);
+    seen = new Map([...(seen ?? []),
+      ...list.map((o) => [o.id, { status: o.status, payment: o.payment, storeUnread: o.storeUnread }])]);
     orders = list;
     error = false;
     render();
@@ -120,7 +119,8 @@ export function mountBoard(el, ctx) {
   // ---------------------------------------------------------------- drawing
 
   function setTitle(list) {
-    const n = (list ?? []).filter(receiptWaiting).length;
+    // Orders needing a look: a receipt waiting, or messages unread.
+    const n = (list ?? []).filter(needsLook).length;
     document.title = n > 0 ? `(${n}) Orders · QuickServe` : 'Orders · QuickServe';
     const count = document.getElementById('tab-orders-count');
     if (count) count.textContent = n > 0 ? String(n) : '';
@@ -140,7 +140,8 @@ export function mountBoard(el, ctx) {
       h('span', { class: 'order-card__who' }, h('strong', {}, o.code), o.customerName.trim() ? ` · ${o.customerName.trim()}` : null),
       h('span', { class: 'order-card__line' }, pickupShort(o.pickupAt, now)),
       h('span', { class: 'order-card__line' }, `${itemCount(o.itemCount)} · ${pesos(o.total)}`),
-      h('span', { class: `chip ${CHIP_TONE[chip] ?? ''}` }, chip)));
+      h('span', { class: `chip ${CHIP_TONE[chip] ?? ''}` }, chip),
+      o.storeUnread > 0 ? h('span', { class: 'order-card__unread' }, unreadLabel(o.storeUnread)) : null));
   }
 
   function render() {

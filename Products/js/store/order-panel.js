@@ -8,12 +8,13 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 import {
   orderOf, nextStep, storeChip, clipReason, stillAsSeen, itemLine, pickupLong, pesos, receiptKey,
-  rejectPaymentChange, declineChange, DECLINE_REASONS, MAX_REASON,
+  rejectPaymentChange, declineChange, hasChat, DECLINE_REASONS, MAX_REASON,
   NOT_SAVED, ORDER_CHANGED, REASON_ERROR,
 } from '../lib/orders.js';
 import { formatPhone } from '../lib/owner-settings.js';
 import { h, show, icon } from '../lib/dom.js';
 import { withDeadline } from '../lib/deadline.js';
+import { mountChat } from './chat.js';
 
 const TIMEOUT_MS = 15_000;
 
@@ -70,6 +71,13 @@ export function openOrder(orderId, ctx) {
   const code = h('span');
   const title = h('h2', { class: 'modal__title', id: 'order-title' }, 'Order ', code);
   const body = h('div', { class: 'modal__body order-panel__body' });
+  // Every change to the order redraws `top` and `rest`; the chat between
+  // them is drawn once and kept, so a half-typed reply, its focus and the
+  // messages' scroll survive (each message changes the order's counts).
+  const top = h('div', { class: 'order-panel__part' });
+  const chatSlot = h('div', { class: 'order-panel__part' });
+  const rest = h('div', { class: 'order-panel__part' });
+  let chat = null; // mounted the first time the order has a chat
   const foot = h('footer', { class: 'modal__foot order-panel__foot' });
   const dialog = h('dialog', { class: 'modal order-panel', 'aria-labelledby': 'order-title' },
     h('header', { class: 'modal__head' }, title,
@@ -99,6 +107,7 @@ export function openOrder(orderId, ctx) {
     if (closed) return;
     closed = true;
     stop();
+    chat?.stop();
     big?.close(); // releases its own picture
     if (receiptUrl) URL.revokeObjectURL(receiptUrl);
     if (dialog.open) dialog.close();
@@ -223,7 +232,7 @@ export function openOrder(orderId, ctx) {
       h('div', { class: 'order-items__total' }, h('span', {}, 'Total'), h('span', {}, pesos(o.total))));
 
     const phone = o.customerPhone;
-    body.replaceChildren(...[
+    top.replaceChildren(...[
       h('span', { class: `chip ${CHIP_TONE[chip] ?? ''}` }, chip),
       o.status === 'declined' && o.reason ? h('p', { class: 'order-panel__strong' }, `Reason: “${o.reason}”`) : null,
       ended && paid ? h('p', { class: 'order-panel__quiet' }, `If the payment arrived, send ${pesos(o.total)} back by GCash.`) : null,
@@ -234,6 +243,13 @@ export function openOrder(orderId, ctx) {
           phone ? h('p', { class: 'order-customer__phone' }, formatPhone(phone)) : null),
         phone ? h('a', { class: 'btn btn--secondary btn--sm', href: `tel:${phone.replace(/[^0-9+]/g, '')}` },
           icon('phone'), h('span', { class: 'btn__label' }, 'Call')) : null),
+    ].filter(Boolean));
+    if (!chat && hasChat(o)) {
+      chat = mountChat(ctx, o.id);
+      chatSlot.replaceChildren(chat.el);
+    }
+    chat?.update(o);
+    rest.replaceChildren(...[
       h('p', { class: 'order-panel__strong' }, `Pickup: ${pickupLong(o, new Date())}`),
       items,
       o.payment !== 'due' ? h('div', { class: 'pay-box' },
@@ -243,6 +259,8 @@ export function openOrder(orderId, ctx) {
         o.payment === 'rejected' && o.paymentNote
           ? h('p', { class: 'pay-box__note' }, `Payment not found: “${o.paymentNote}”`) : null) : null,
     ].filter(Boolean));
+    // After loading or a problem, put the three parts back.
+    if (top.parentNode !== body) body.replaceChildren(top, chatSlot, rest);
 
     const step = nextStep(o);
     const buttons = [];

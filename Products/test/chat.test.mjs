@@ -38,6 +38,7 @@ test('the words', () => {
   assert.equal(c.SENDING, 'Sending…');
   assert.equal(c.CHAT_EMPTY, 'No messages yet. Write one below.');
   assert.equal(c.CHAT_LOAD_ERROR, "Couldn't load the chat. Check your connection.");
+  assert.equal(c.CHAT_LOADING, 'Loading the chat…');
   assert.deepEqual(c.STORE_QUICK_REPLIES,
     ['Almost ready', 'Running a little late', 'One item is sold out. Is a swap okay?']);
 });
@@ -56,4 +57,18 @@ test('pending messages show after the saved ones until saved', () => {
   assert.deepEqual(c.withPending(saved, pending).map((m) => m.id), ['m1', 'm2']);
   assert.equal(c.withPending(saved, pending)[1].state, 'failed');
   assert.equal(c.withPending(saved, pending)[0].state, undefined);
+});
+
+test('a read mark is due once per new message, even when one fails to take', () => {
+  const o = (count, storeUnread) => orderOf('o1', { status: 'ready', chat: { count, storeUnread } });
+  assert.equal(c.readMarkDue(o(2, 1), null), true);
+  assert.equal(c.readMarkDue(o(2, 1), 2), false); // tried at this count already
+  assert.equal(c.readMarkDue(o(3, 2), 2), true); // a new message
+  assert.equal(c.readMarkDue(o(3, 0), null), false); // all read
+});
+
+test('the counter shows near the limit, and says when the text is over it', () => {
+  assert.deepEqual(c.chatCounter('a'.repeat(450)), { label: '', over: false });
+  assert.deepEqual(c.chatCounter('a'.repeat(451)), { label: '451/500', over: false });
+  assert.deepEqual(c.chatCounter(` ${'a'.repeat(501)} `), { label: '501/500', over: true });
 });

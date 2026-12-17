@@ -125,6 +125,84 @@ function drawStore(kind) {
     + `<div class="board__body" aria-live="off">${body}</div>`;
 }
 
+/**
+ * An order's panel open over the busy board, with the real chat
+ * (js/store/chat.js) fed made-up messages: one reply that didn't go through,
+ * one on its way and one being typed; or, picked up, the chat closed.
+ */
+function orderChat(kind) {
+  return async (page, scene) => {
+    await storeScreen('busy')(page, scene);
+    await page.evaluate(`(${drawOrderChat})(${JSON.stringify(kind)})`);
+  };
+}
+
+/** Runs in the page, over drawStore('busy'). */
+async function drawOrderChat(kind) {
+  const { mountChat } = await import('/js/store/chat.js');
+  const { orderOf } = await import('/js/lib/orders.js');
+  const ago = (min) => new Date(Date.now() - min * 60_000);
+  const closed = kind === 'closed';
+  const order = orderOf('o1', {
+    status: closed ? 'pickedUp' : 'preparing',
+    payment: { state: 'received' },
+    customer: { name: 'Ana Santos', phone: '09171234567' },
+    chat: { count: 4, storeUnread: 0 },
+  });
+  const saved = [
+    { id: 'm1', from: 'customer', uid: 'c', text: 'Hi! Can the latte have less ice?', sentAt: ago(14) },
+    { id: 'm2', from: 'store', uid: 's', text: 'Sure, less ice it is.', sentAt: ago(12) },
+    { id: 'm3', from: 'customer', uid: 'c', text: 'Running late', sentAt: ago(5) },
+    { id: 'm4', from: 'customer', uid: 'c', text: 'There in 10 minutes.\nSorry!', sentAt: ago(4) },
+  ];
+  let heard = null;
+  let sends = 0;
+  let ids = 0;
+  const chat = mountChat({ user: { uid: 's' } }, 'o1', {
+    newId: () => `p${++ids}`,
+    listen: (onMessages) => { heard = onMessages; return () => {}; },
+    // The first reply fails; the next is still on its way.
+    send: () => (++sends === 1 ? Promise.reject(new Error('Not sent. Tap to try again.')) : new Promise(() => {})),
+    markRead: () => Promise.resolve(),
+  });
+
+  // An unread line on a card behind the panel, as the board draws it.
+  const card = [...document.querySelectorAll('.order-card')].find((c) => c.textContent.includes('K221'));
+  card?.insertAdjacentHTML('beforeend', '<span class="order-card__unread">1 new message</span>');
+
+  const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'modal order-panel';
+  dialog.innerHTML = `<header class="modal__head"><h2 class="modal__title">Order <span>P034</span></h2>`
+    + `<button class="icon-btn" type="button" aria-label="Close">${icon('close')}</button></header>`
+    + '<div class="modal__body order-panel__body"><div class="order-panel__part">'
+    + `<span class="chip${closed ? ' chip--plain' : ''}">${closed ? 'Picked up' : 'Preparing'}</span>`
+    + `<div class="order-customer"><span class="order-customer__icon">${icon('user')}</span>`
+    + '<div class="order-customer__who"><p class="order-customer__name">Ana Santos</p>'
+    + '<p class="order-customer__phone">0917 123 4567</p></div>'
+    + `<a class="btn btn--secondary btn--sm" href="#">${icon('phone')}<span class="btn__label">Call</span></a></div></div>`
+    + '<div class="order-panel__part" id="shot-chat"></div>'
+    + '<div class="order-panel__part"><p class="order-panel__strong">Pickup: Today · 2:30 PM</p></div></div>'
+    + (closed ? '' : '<footer class="modal__foot order-panel__foot"><div class="order-next">'
+      + '<button class="btn btn--primary btn--lg btn--block" type="button"><span class="btn__label">Ready for pickup</span></button>'
+      + '</div></footer>');
+  document.body.append(dialog);
+  dialog.querySelector('#shot-chat').append(chat.el);
+  dialog.showModal();
+  chat.update(order);
+  heard(saved);
+  if (!closed) {
+    const picks = chat.el.querySelectorAll('.chat__pick');
+    picks[0].click();
+    picks[1].click();
+    await new Promise((done) => setTimeout(done, 50));
+    const input = chat.el.querySelector('textarea');
+    input.value = 'Your order is almost';
+    input.dispatchEvent(new Event('input'));
+  }
+  document.activeElement?.blur();
+}
+
 const wide = { w: 1440, h: 900 };
 const tablet = { w: 1024, h: 768 };
 const phone = { w: 390, h: 844 };
@@ -147,6 +225,9 @@ const scenes = [
   { name: 'store-board-busy-1440', path: '/store.html', ...wide, prepare: storeScreen('busy') },
   { name: 'store-board-empty-390', path: '/store.html', ...phone, prepare: storeScreen('empty') },
   { name: 'store-menu-loading-1440', path: '/store.html', ...wide, prepare: storeScreen('menu-loading') },
+  { name: 'store-order-chat-1440', path: '/store.html', ...wide, prepare: orderChat('open') },
+  { name: 'store-order-chat-390', path: '/store.html', ...phone, prepare: orderChat('open') },
+  { name: 'store-order-chat-closed-390', path: '/store.html', ...phone, prepare: orderChat('closed') },
 ];
 
 // ---------------------------------------------------------------- DevTools protocol
@@ -258,6 +339,22 @@ async function shoot(page, scene) {
   // opening screen. (Refused outright, /manage shows its "Couldn't open" card.)
   if (scene.hold) await page.send('Fetch.enable', { patterns: [{ urlPattern: '*gstatic.com*' }] });
   else await page.send('Fetch.disable');
+  // What the page reports as an error while the scene is drawn: printed
+  // after the shot, so a broken script shows up even when the picture looks
+  // fine.
+  const errors = [];
+  const heard = ({ method, params }) => {
+    if (method === 'Runtime.exceptionThrown') {
+      errors.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
+    } else if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
+      errors.push(params.args.map((a) => a.value ?? a.description ?? '').join(' '));
+    } else if (method === 'Log.entryAdded' && params.entry.level === 'error') {
+      errors.push(`${params.entry.text}${params.entry.url ? ` (${params.entry.url})` : ''}`);
+    }
+  };
+  await page.send('Runtime.enable');
+  await page.send('Log.enable');
+  page.listeners.add(heard);
   const committed = page.once('Page.frameNavigated');
   const loaded = page.once('Page.loadEventFired');
   await page.send('Page.navigate', { url: `http://127.0.0.1:${PORT}${scene.path}` });
@@ -270,6 +367,8 @@ async function shoot(page, scene) {
   }
   await scene.prepare?.(page, scene);
   await sleep(SETTLE_MS);
+  page.listeners.delete(heard);
+  for (const error of errors) console.warn(`  ${scene.name}: page error: ${String(error).split('\n')[0]}`);
 
   let clip;
   if (scene.full) {

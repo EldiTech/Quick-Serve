@@ -15,8 +15,18 @@ export const CHAT_CLOSED = 'Not sent: this chat has closed.';
 export const SENDING = 'Sending…';
 export const CHAT_EMPTY = 'No messages yet. Write one below.';
 export const CHAT_LOAD_ERROR = "Couldn't load the chat. Check your connection.";
+export const CHAT_LOADING = 'Loading the chat…';
 /** One tap sends one of these. */
 export const STORE_QUICK_REPLIES = ['Almost ready', 'Running a little late', 'One item is sold out. Is a swap okay?'];
+
+/**
+ * The count under the box to write in: only near the limit ("451/500"), and
+ * whether the text is over it (Send is off then).
+ */
+export function chatCounter(raw) {
+  const n = String(raw ?? '').trim().length;
+  return { label: n > MAX_CHAT - 50 ? `${n}/${MAX_CHAT}` : '', over: n > MAX_CHAT };
+}
 
 /** `raw` as it would be sent: trimmed. Null when blank or too long; such a message is never cut short. */
 export function chatText(raw) {
@@ -78,3 +88,10 @@ export function withPending(saved, pending) {
   const ids = new Set(saved.map((m) => m.id));
   return [...saved, ...pending.filter((p) => !ids.has(p.id))];
 }
+
+/**
+ * The store should mark the chat read: it has unread messages, and this
+ * message count hasn't been marked yet (`lastMarked`). One mark per new
+ * message, even when a mark doesn't take, so marks never loop.
+ */
+export const readMarkDue = (order, lastMarked) => order.storeUnread > 0 && order.chatCount !== lastMarked;

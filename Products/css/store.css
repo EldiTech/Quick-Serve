@@ -131,6 +131,13 @@ html { scrollbar-gutter: stable; }
 .order-card--act { border-color: var(--bun); box-shadow: inset 4px 0 0 var(--bun); }
 .order-card--act:hover { border-color: var(--bun); box-shadow: inset 4px 0 0 var(--bun), var(--shadow-hover); }
 
+/* Messages from the customer the owner hasn't read: the app's dot and words. */
+.order-card__unread {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin-top: 4px;
+  font-size: var(--fs-small); font-weight: 800; color: var(--royal); white-space: nowrap;
+}
+.order-card__unread::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bun); }
+
 .chip--act { background: var(--note-icon-bg); color: var(--warn); }
 .chip--bad { background: var(--danger-bg); color: var(--danger); }
 .chip--ok { background: var(--ok-bg); color: var(--ok); }
@@ -146,9 +153,11 @@ dialog.order-panel[open] { animation: panel-in var(--base) var(--ease); }
 @media (max-width: 640px) {
   dialog.order-panel { width: 100vw; border-radius: 0; }
 }
-.order-panel__body { display: grid; gap: 14px; align-content: start; justify-items: start; }
-.order-panel__body > * { justify-self: stretch; }
-.order-panel__body > .chip { justify-self: start; font-size: var(--fs-small); }
+.order-panel__body, .order-panel__part { display: grid; gap: 14px; align-content: start; justify-items: start; }
+.order-panel__body > *, .order-panel__part > * { justify-self: stretch; }
+.order-panel__part > .chip { justify-self: start; font-size: var(--fs-small); }
+/* The chat's place, before the order has one. */
+.order-panel__part:empty { display: none; }
 .order-panel__strong { font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
 .order-panel__quiet { font-weight: 700; color: var(--text-2); }
 .order-panel__problem { margin: 24px auto; }
@@ -200,6 +209,51 @@ dialog.receipt-big { width: fit-content; min-width: min(360px, calc(100vw - 32px
   /* The large receipt fills the phone screen, like the order it came from. */
   dialog.receipt-big { min-width: 0; max-width: none; }
 }
+
+/* ---------------------------------------------------------------- the chat (in the order panel) */
+
+.chat { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); }
+.chat__title { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 900; color: var(--navy); overflow-wrap: anywhere; }
+.chat__title .icon { flex: none; width: 20px; height: 20px; color: var(--royal); }
+.chat__note { padding: 10px 0; text-align: center; font-weight: 700; color: var(--text-2); }
+.chat__problem { display: grid; justify-items: center; gap: 10px; padding: 6px 0; text-align: center; font-weight: 700; color: var(--text-2); }
+
+/* Its own scroll, newest at the bottom, so a long chat doesn't push the
+   items and the payment out of reach. */
+.chat__list {
+  display: grid; align-content: start; gap: 10px; max-height: min(32vh, 360px); margin: 0; padding: 2px;
+  overflow-y: auto; overscroll-behavior: contain; list-style: none;
+}
+.chat__msg { display: grid; gap: 3px; max-width: 82%; }
+.chat__msg--mine { justify-self: end; justify-items: end; }
+.chat__msg--theirs { justify-self: start; justify-items: start; }
+.chat__bubble { padding: 9px 13px; border-radius: 18px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+.chat__msg--mine .chat__bubble { border-bottom-right-radius: 6px; background: var(--navy); color: #fff; }
+.chat__msg--theirs .chat__bubble { border: 1px solid var(--line-strong); border-bottom-left-radius: 6px; background: var(--surface); color: var(--ink); }
+.chat__meta { padding: 0 6px; font-size: var(--fs-tiny); font-weight: 700; color: var(--text-2); }
+.chat__meta--bad { font-weight: 800; color: var(--danger); }
+.chat__retry {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin: -4px -6px; padding: 2px 6px;
+  border: 0; border-radius: var(--r-sm); background: none; cursor: pointer; font: inherit; color: inherit;
+}
+.chat__retry .icon { width: 14px; height: 14px; }
+.chat__retry:hover { background: var(--danger-bg); }
+.chat__retry:focus-visible { outline: none; box-shadow: var(--ring); }
+
+.chat__compose { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.chat__quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.chat__pick {
+  padding: 6px 12px; border: 1px solid var(--control); border-radius: 999px; background: var(--surface); cursor: pointer;
+  font: inherit; font-size: var(--fs-small); font-weight: 800; color: var(--navy);
+}
+.chat__pick:hover { border-color: var(--control-hover); }
+.chat__pick:focus-visible { outline: none; box-shadow: var(--ring); }
+.chat__row { display: flex; align-items: flex-end; gap: 8px; }
+textarea.chat__input { min-height: 44px; max-height: 160px; resize: none; }
+.chat__send { flex: none; min-height: 44px; }
+.chat__count { justify-self: end; font-size: var(--fs-tiny); font-weight: 800; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.chat__count--over { color: var(--danger); }
+.chat__closed { padding: 10px 12px; border-radius: var(--r-md); background: var(--sky-light); font-weight: 800; color: var(--navy); }
 
 .reason-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .reason-pick {
