@@ -7,7 +7,8 @@ import 'package:quickserve/stores/store_data.dart';
 /// An order document as the app sends it: Ana's Iced Latte ×1 (₱98) and
 /// Chicken Rice ×1 (₱88) from Drip & Co, ₱186, for Tue 15 Dec 2026 2:30 PM
 /// in Manila. `payment: null` leaves the payment out (a part-1 order); a
-/// null [updatedAt] leaves that out too.
+/// null [updatedAt] leaves that out too, and a null [chat] (no messages
+/// yet) the chat counts.
 Map<String, dynamic> sampleOrder({
   String uid = 'user1abc',
   String storeId = 'drip-and-co',
@@ -18,6 +19,7 @@ Map<String, dynamic> sampleOrder({
   DateTime? createdAt,
   DateTime? updatedAt,
   String? reason,
+  Map<String, Object?>? chat,
 }) => {
   'uid': uid,
   'storeId': storeId,
@@ -56,6 +58,7 @@ Map<String, dynamic> sampleOrder({
   'status': status,
   'payment': ?payment,
   'reason': ?reason,
+  'chat': ?chat,
   'createdAt': Timestamp.fromDate(
     createdAt ?? DateTime.utc(2026, 12, 15, 1, 30),
   ),

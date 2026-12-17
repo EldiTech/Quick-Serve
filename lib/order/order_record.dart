@@ -27,6 +27,14 @@ const currentStatuses = {
   OrderStatus.ready,
 };
 
+/// Orders whose chat is open: the store has taken the order on, and the
+/// customer hasn't collected it yet.
+const chatStatuses = {
+  OrderStatus.confirmed,
+  OrderStatus.preparing,
+  OrderStatus.ready,
+};
+
 /// The longest decline reason or payment note, in characters.
 const maxReasonLength = 120;
 
@@ -96,6 +104,9 @@ class OrderRecord {
     required this.reason,
     required this.createdAt,
     required this.updatedAt,
+    required this.chatCount,
+    required this.customerUnread,
+    required this.storeUnread,
   });
 
   /// Reads an order document; never throws. A part-1 order (no `payment`)
@@ -106,6 +117,7 @@ class OrderRecord {
     final at = pickup is Map ? pickup['at'] : null;
     final payment = data['payment'];
     final items = data['items'];
+    final chat = data['chat'];
     return OrderRecord._(
       id: id,
       uid: _string(data['uid']),
@@ -133,6 +145,9 @@ class OrderRecord {
       reason: _stringOrNull(data['reason']),
       createdAt: _time(data['createdAt']),
       updatedAt: _time(data['updatedAt']),
+      chatCount: _count(chat, 'count'),
+      customerUnread: _count(chat, 'customerUnread'),
+      storeUnread: _count(chat, 'storeUnread'),
     );
   }
 
@@ -162,6 +177,15 @@ class OrderRecord {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
+  /// How many chat messages the order has (`chat.count`); 0 before any.
+  final int chatCount;
+
+  /// Messages from the store the customer hasn't opened.
+  final int customerUnread;
+
+  /// Messages from the customer the store hasn't opened.
+  final int storeUnread;
+
   String get code => pickupCode(id);
 
   /// How many items, counting quantities.
@@ -176,6 +200,13 @@ class OrderRecord {
   bool get canPay =>
       status == OrderStatus.sent &&
       (payment == PaymentState.due || payment == PaymentState.rejected);
+
+  /// The customer and the store can write to each other: from Payment
+  /// confirmed until the order is picked up (or declined).
+  bool get chatOpen => chatStatuses.contains(status);
+
+  /// There's a chat to show: open now, or closed with messages to read back.
+  bool get hasChat => chatOpen || chatCount > 0;
 
   /// Which of the five steps is current: Sent 0 … Picked up 4; -1 for a
   /// declined or cancelled order.
@@ -338,6 +369,13 @@ String _string(Object? value) => value is String ? value : '';
 String? _stringOrNull(Object? value) => value is String ? value : null;
 
 int _int(Object? value) => value is num ? value.toInt() : 0;
+
+/// A chat count from the order's `chat` map: 0 when missing, not a number,
+/// or below 0.
+int _count(Object? chat, String key) {
+  final n = chat is Map ? _int(chat[key]) : 0;
+  return n < 0 ? 0 : n;
+}
 
 DateTime? _time(Object? value) =>
     value is Timestamp ? value.toDate().toUtc() : null;
