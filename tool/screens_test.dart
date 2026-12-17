@@ -3,6 +3,7 @@
 // phone. Not part of the test suite; run it with:
 //
 //   flutter test tool/screens_test.dart --update-goldens
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,8 +17,10 @@ import 'package:quickserve/auth/forgot_password_screen.dart';
 import 'package:quickserve/auth/sign_up_screen.dart';
 import 'package:quickserve/auth/welcome_screen.dart';
 import 'package:quickserve/account/change_password_screen.dart';
+import 'package:quickserve/chat/order_chat_screen.dart';
 import 'package:quickserve/common/clock.dart';
 import 'package:quickserve/order/cart.dart';
+import 'package:quickserve/order/chat_message.dart';
 import 'package:quickserve/order/checkout_screen.dart';
 import 'package:quickserve/order/order_draft.dart';
 import 'package:quickserve/order/order_repository.dart';
@@ -323,6 +326,59 @@ void main() {
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -2000));
     await _settle(tester);
     await _shoot('36_home_small_phone');
+  });
+
+  testWidgets('the order chat', (tester) async {
+    // Tue 15 Dec 2026, 10:00 AM in Manila.
+    final now = DateTime.utc(2026, 12, 15, 2, 0);
+    FakeStoreRepository oneStore() => FakeStoreRepository(stores: [sampleStore()]);
+
+    /// o1 (Ana's, from Drip & Co, paid) at [status], with three messages
+    /// written between 9:41 and 9:52 AM.
+    FakeOrderRepository talked(String status) {
+      final orders = FakeOrderRepository()
+        ..put('o1', sampleOrder(status: 'preparing', payment: {'state': 'received'}));
+      orders
+        ..clock = (() => DateTime.utc(2026, 12, 15, 1, 41))
+        ..otherSideSends('o1', ChatSide.customer, 'Hi! Can the latte have less ice?')
+        ..clock = (() => DateTime.utc(2026, 12, 15, 1, 43))
+        ..otherSideSends('o1', ChatSide.store, 'Sure, less ice it is. It will be ready by 2:30.')
+        ..clock = (() => DateTime.utc(2026, 12, 15, 1, 52))
+        ..otherSideSends('o1', ChatSide.customer, 'Thank you!');
+      if (status != 'preparing') orders.storeSets('o1', {'status': status});
+      return orders;
+    }
+
+    // The narrowest phone, with a quick reply on its way.
+    final customer = talked('preparing');
+    await _show(tester, FakeAccountRepository.signedIn(),
+        const OrderChatScreen(orderId: 'o1', side: ChatSide.customer),
+        size: const Size(360, 740), orders: customer, now: now);
+    customer.sendHold = Completer<void>();
+    await tester.tap(find.text('On my way'));
+    await tester.pump();
+    await _shoot('42_chat_customer');
+
+    await _show(tester, FakeAccountRepository.signedIn(),
+        const OrderChatScreen(orderId: 'o1', side: ChatSide.store),
+        orders: talked('pickedUp'), now: now);
+    await _shoot('43_chat_store_closed');
+
+    final unread = FakeOrderRepository()
+      ..put('o1', sampleOrder(status: 'confirmed', payment: {'state': 'received'},
+          chat: {'count': 2, 'storeUnread': 2}))
+      ..put('o2', sampleOrder(payment: {'state': 'checking', 'ref': '1234567890123'}));
+    await _show(tester, FakeAccountRepository(), const StoreSideScreen(storeId: 'drip-and-co'),
+        stores: oneStore(), orders: unread, now: now);
+    await _shoot('44_board_unread');
+
+    // Tall enough to show the store's card, where the chat button sits.
+    final waiting = FakeOrderRepository()
+      ..put('o1', sampleOrder(status: 'preparing', payment: {'state': 'received'},
+          chat: {'count': 3, 'customerUnread': 2}));
+    await _show(tester, FakeAccountRepository.signedIn(), const OrderTrackScreen(orderId: 'o1'),
+        size: const Size(390, 1500), stores: oneStore(), orders: waiting, now: now);
+    await _shoot('45_order_chat_button');
   });
 
   testWidgets('orders switch and the confirm-email message', (tester) async {
