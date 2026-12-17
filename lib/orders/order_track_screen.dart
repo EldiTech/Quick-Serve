@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../chat/chat_parts.dart';
 import '../common/clock.dart';
 import '../device/device_services.dart';
+import '../order/chat_message.dart';
 import '../order/order_record.dart';
 import '../order/order_repository.dart';
 import '../order/pickup.dart';
@@ -414,6 +416,13 @@ class _StoreBlock extends StatelessWidget {
                 ),
             ],
           ),
+          // Under the store's other ways to reach it, once the payment is
+          // confirmed; after pickup, only if there were messages.
+          if (order.hasChat)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 4, 8),
+              child: ChatButton(order: order, side: ChatSide.customer),
+            ),
         ],
       ),
     );

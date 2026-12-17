@@ -62,7 +62,8 @@ FakeOrderRepository _five() => FakeOrderRepository()
 
 /// The ids of the orders listed, top to bottom.
 List<String> _shown(WidgetTester tester) => [
-  for (final r in tester.widgetList<OrderRow>(find.byType(OrderRow))) r.order.id,
+  for (final r in tester.widgetList<OrderRow>(find.byType(OrderRow)))
+    r.order.id,
 ];
 
 Finder _row(String id) =>
@@ -89,8 +90,10 @@ void main() {
       'the way and offers the stores', (tester) async {
     await _open(
       tester,
-      FakeOrderRepository()
-        ..put('o3', sampleOrder(status: 'pickedUp', payment: {'state': 'received'})),
+      FakeOrderRepository()..put(
+        'o3',
+        sampleOrder(status: 'pickedUp', payment: {'state': 'received'}),
+      ),
     );
     expect(find.text('Current'), findsOneWidget);
     expect(_shown(tester), ['o3']);
@@ -182,5 +185,20 @@ void main() {
     );
     expect(find.byType(OrderRow), findsOneWidget);
     expect(_row('o1'), findsOneWidget);
+  });
+
+  testWidgets('a row shows how many new messages', (tester) async {
+    await _open(
+      tester,
+      FakeOrderRepository()..put(
+        'o1',
+        sampleOrder(
+          status: 'preparing',
+          payment: {'state': 'received'},
+          chat: {'count': 3, 'customerUnread': 3},
+        ),
+      ),
+    );
+    expect(find.text('3 new messages'), findsOneWidget);
   });
 }

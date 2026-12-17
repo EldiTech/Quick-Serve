@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../chat/chat_parts.dart';
 import '../order/order_bar.dart';
 import '../order/order_record.dart';
 import '../order/pickup.dart';
@@ -55,6 +56,10 @@ class OrderRow extends StatelessWidget {
                     // time wrapped onto a second line.
                     const SizedBox(height: 8),
                     StatusChip(order.customerChip),
+                    if (order.customerUnread > 0) ...[
+                      const SizedBox(height: 6),
+                      UnreadLine(order.customerUnread),
+                    ],
                   ],
                 ),
               ),

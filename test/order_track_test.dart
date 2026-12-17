@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:quickserve/chat/order_chat_screen.dart';
 import 'package:quickserve/device/device_services.dart';
 import 'package:quickserve/order/order_record.dart';
 import 'package:quickserve/order/order_repository.dart';
@@ -340,4 +341,37 @@ void main() {
     );
     expect(find.text('Send proof'), findsNothing);
   });
+
+  testWidgets('Chat with the store appears once the payment is confirmed', (
+    tester,
+  ) async {
+    final world = await _open(tester);
+    expect(find.text('Chat with Drip & Co'), findsNothing);
+    world.orders.storeSets('o1', {
+      'status': 'confirmed',
+      'payment': {'state': 'received'},
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Chat with Drip & Co'), findsOneWidget);
+    await _tap(tester, 'Chat with Drip & Co');
+    expect(find.byType(OrderChatScreen), findsOneWidget);
+  });
+
+  testWidgets(
+    'a finished order with messages offers See chat; one without offers '
+    'nothing',
+    (tester) async {
+      Map<String, dynamic> done({Map<String, Object?>? chat}) => sampleOrder(
+        status: 'pickedUp',
+        payment: {'state': 'received'},
+        chat: chat,
+      );
+      final world = await _open(tester, order: done(chat: {'count': 2}));
+      expect(find.text('See chat'), findsOneWidget);
+      world.orders.put('o1', done());
+      await tester.pumpAndSettle();
+      expect(find.text('See chat'), findsNothing);
+      expect(find.textContaining('Chat with'), findsNothing);
+    },
+  );
 }

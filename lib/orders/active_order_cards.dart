@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../account/account.dart';
+import '../chat/chat_parts.dart';
 import '../common/clock.dart';
 import '../order/order_record.dart';
 import '../order/order_repository.dart';
@@ -107,6 +108,10 @@ class _ActiveOrderCard extends StatelessWidget {
                       '${pickupShort(order.pickupAt, now)}',
                       style: Brand.text(14, weight: 700, color: Brand.slate),
                     ),
+                    if (order.customerUnread > 0) ...[
+                      const SizedBox(height: 4),
+                      UnreadLine(order.customerUnread),
+                    ],
                   ],
                 ),
               ),

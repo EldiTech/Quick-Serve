@@ -137,4 +137,21 @@ void main() {
       lessThan(tester.getTopLeft(building).dy),
     );
   });
+
+  testWidgets('an order with a message from the store shows 1 new message', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      FakeOrderRepository()..put(
+        'order1',
+        sampleOrder(
+          status: 'preparing',
+          payment: {'state': 'received'},
+          chat: {'count': 1, 'customerUnread': 1},
+        ),
+      ),
+    );
+    expect(find.text('1 new message'), findsOneWidget);
+  });
 }
