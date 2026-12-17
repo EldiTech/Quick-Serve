@@ -46,6 +46,13 @@
       "density": "SPARSE_ANY",
       "multikey": false,
       "fields": [{ "fieldPath": "uid", "order": "ASCENDING" }]
+    },
+    {
+      "collectionGroup": "messages",
+      "queryScope": "COLLECTION",
+      "density": "SPARSE_ANY",
+      "multikey": false,
+      "fields": [{ "fieldPath": "createdAt", "order": "DESCENDING" }]
     }
   ],
   "fieldOverrides": []

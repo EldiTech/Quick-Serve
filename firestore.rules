@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // QuickServe Firestore rules. Deploy: npx firebase-tools deploy --only firestore
-// Tests: rules-test/ (orders, receipts, store settings, invite claims), run on
+// Tests: rules-test/ (orders, receipts, chat, store settings, invite claims), run on
 // the Firestore emulator; see rules-test/README.md (needs Java 21).
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -369,6 +369,41 @@ service cloud.firestore {
         && stamped();
     }
 
+    // ---- Chat ----
+    // Open while the store has taken the order on and the customer hasn't
+    // collected it. Messages live in orders/{id}/messages; the order carries
+    // chat: {count, customerUnread, storeUnread}. Chat writes are never
+    // stamped, so they can't move "Done today" or Home's declined card.
+    function chatOpen(status) {
+      return status in ['confirmed', 'preparing', 'ready'];
+    }
+
+    function chatOf(d) {
+      return d.get('chat', {});
+    }
+
+    function bumped(before, after, key) {
+      return after.get(key, 0) == before.get(key, 0) + 1;
+    }
+
+    // A message moves count and the other side's unread by one (while open);
+    // a read mark sets your own unread to 0 (any time).
+    function chatCounts() {
+      let before = chatOf(resource.data);
+      let after = chatOf(request.resource.data);
+      let keys = after.diff(before).affectedKeys();
+      return changedKeys().hasOnly(['chat'])
+        && after.keys().hasOnly(['count', 'customerUnread', 'storeUnread'])
+        && ((isCustomer()
+              && ((keys.hasOnly(['customerUnread']) && after.customerUnread == 0)
+                  || (keys.hasOnly(['count', 'storeUnread']) && chatOpen(resource.data.status)
+                      && bumped(before, after, 'count') && bumped(before, after, 'storeUnread'))))
+            || (isStore()
+              && ((keys.hasOnly(['storeUnread']) && after.storeUnread == 0)
+                  || (keys.hasOnly(['count', 'customerUnread']) && chatOpen(resource.data.status)
+                      && bumped(before, after, 'count') && bumped(before, after, 'customerUnread')))));
+    }
+
     match /orders/{orderId} {
       // resource == null: part 1's send first checks whether this id was already sent.
       allow get: if signedIn()
@@ -384,7 +419,7 @@ service cloud.firestore {
         && validOrder(request.resource.data);
       allow update: if sendsProof(orderId) || cancels() || confirmsPayment() || rejectsPayment()
         || storeMoves('confirmed', 'preparing') || storeMoves('preparing', 'ready')
-        || storeMoves('ready', 'pickedUp') || declines();
+        || storeMoves('ready', 'pickedUp') || declines() || chatCounts();
 
       // The customer's GCash receipt. Only files/receipt.
       match /files/{file} {
@@ -398,6 +433,34 @@ service cloud.firestore {
           && order().status == 'sent'
           && payOf(order()).state in ['due', 'rejected']
           && validImage(request.resource.data);
+      }
+
+      // The chat: written while open, by the customer as 'customer' or an
+      // owner as 'store', moving the order's counts in the same write. Read
+      // by both for good. Never changed or deleted.
+      match /messages/{messageId} {
+        function order() {
+          return get(/databases/$(database)/documents/orders/$(orderId)).data;
+        }
+        function counted(key) {
+          return chatOf(getAfter(/databases/$(database)/documents/orders/$(orderId)).data).get(key, 0)
+            == chatOf(order()).get(key, 0) + 1;
+        }
+        allow get, list: if signedIn()
+          && (order().uid == request.auth.uid || isMember(order().storeId));
+        allow create: if signedIn()
+          && chatOpen(order().status)
+          && request.resource.data.keys().hasOnly(['from', 'uid', 'text', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 500
+          && request.resource.data.createdAt == request.time
+          && counted('count')
+          && ((request.resource.data.from == 'customer'
+                && order().uid == request.auth.uid && counted('storeUnread'))
+              || (request.resource.data.from == 'store'
+                && isMember(order().storeId) && counted('customerUnread')));
       }
     }
 

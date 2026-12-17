@@ -1,5 +1,6 @@
-// The Firestore rules for orders, receipts, store settings and invite
-// claims, run against the emulator. See README.md for how to run them.
+// The Firestore rules for orders, receipts, the chat on each order, store
+// settings and invite claims, run against the emulator. See README.md for
+// how to run them.
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import {
@@ -11,6 +12,7 @@ import {
   Bytes,
   Timestamp,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -503,4 +505,113 @@ test('part-1 order (no payment field): customer can send proof', async () => {
     setDoc(doc(as('alice'), 'orders/old1/files/receipt'), receipt()),
   );
   await assertSucceeds(change('alice', 'old1', { payment: { state: 'checking' } }));
+});
+
+// ---- Chat ----
+// Open while the order is confirmed, preparing or ready. Each message moves
+// the order's chat counts in the same write; reading sets your own to 0.
+
+/** One message from [uid] as [from], moving the counts it must move. */
+function sendChat(uid, orderId, id, from, text, { count = 0, unread = 0, extra = {} } = {}) {
+  const db = as(uid);
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'orders', orderId, 'messages', id),
+    { from, uid, text, createdAt: serverTimestamp(), ...extra });
+  batch.update(doc(db, 'orders', orderId), {
+    'chat.count': count + 1,
+    [from === 'customer' ? 'chat.storeUnread' : 'chat.customerUnread']: unread + 1,
+  });
+  return batch.commit();
+}
+
+/** An order the store has taken on, at [status]. */
+const paidAt = (status, extra = {}) => ({ status, payment: { state: 'received' }, ...extra });
+
+test('chat: customer and owner send while confirmed, preparing or ready', async () => {
+  for (const status of ['confirmed', 'preparing', 'ready']) {
+    await seedOrder(status, paidAt(status));
+    await assertSucceeds(sendChat('alice', status, 'm1', 'customer', 'On my way'));
+    await assertSucceeds(sendChat('owner', status, 'm2', 'store', 'Almost ready', { count: 1 }));
+  }
+});
+
+test('chat: refused while sent, and after pickup, decline or cancel', async () => {
+  for (const status of ['sent', 'pickedUp', 'declined', 'cancelled']) {
+    await seedOrder(status, { status });
+    await assertFails(sendChat('alice', status, 'm1', 'customer', 'Hi'));
+    await assertFails(sendChat('owner', status, 'm1', 'store', 'Hi'));
+  }
+});
+
+test('chat: refused from another customer, another store, or the wrong side', async () => {
+  await seedOrder('o1', paidAt('ready'));
+  await assertFails(sendChat('bob', 'o1', 'm1', 'customer', 'Hi'));
+  await assertFails(sendChat('other', 'o1', 'm1', 'store', 'Hi'));
+  await assertFails(sendChat('alice', 'o1', 'm1', 'store', 'Hi'));
+  await assertFails(sendChat('owner', 'o1', 'm1', 'customer', 'Hi'));
+  await assertFails(sendChat('alice', 'o1', 'm1', 'customer', 'Hi', { extra: { uid: 'bob' } }));
+});
+
+test('chat: a message must move the counts by one, in the same write', async () => {
+  await seedOrder('o1', paidAt('ready'));
+  await assertFails(setDoc(doc(as('alice'), 'orders/o1/messages/m1'),
+    { from: 'customer', uid: 'alice', text: 'Hi', createdAt: serverTimestamp() }));
+  const db = as('alice');
+  const wrong = writeBatch(db);
+  wrong.set(doc(db, 'orders/o1/messages/m1'),
+    { from: 'customer', uid: 'alice', text: 'Hi', createdAt: serverTimestamp() });
+  wrong.update(doc(db, 'orders/o1'), { 'chat.count': 1, 'chat.customerUnread': 1 });
+  await assertFails(wrong.commit());
+  await assertFails(sendChat('alice', 'o1', 'm1', 'customer', 'Hi', { count: 1 })); // count 0 → 2
+});
+
+test('chat: text 1-500 characters; 250 emoji (500 UTF-16 units) accepted; nothing extra', async () => {
+  await seedOrder('o1', paidAt('ready'));
+  await assertFails(sendChat('alice', 'o1', 'm1', 'customer', ''));
+  await assertFails(sendChat('alice', 'o1', 'm1', 'customer', 'a'.repeat(501)));
+  await assertFails(sendChat('alice', 'o1', 'm1', 'customer', 'Hi', { extra: { photo: 'x' } }));
+  await assertFails(sendChat('alice', 'o1', 'm1', 'customer', 'Hi', { extra: { createdAt: Timestamp.now() } }));
+  await assertSucceeds(sendChat('alice', 'o1', 'm1', 'customer', '😀'.repeat(250)));
+  await assertSucceeds(sendChat('alice', 'o1', 'm2', 'customer', 'a'.repeat(500), { count: 1, unread: 1 }));
+});
+
+test('chat: messages are never changed or deleted', async () => {
+  await seedOrder('o1', paidAt('ready'));
+  await assertSucceeds(sendChat('alice', 'o1', 'm1', 'customer', 'Hi'));
+  for (const uid of ['alice', 'owner']) {
+    await assertFails(updateDoc(doc(as(uid), 'orders/o1/messages/m1'), { text: 'Bye' }));
+    await assertFails(deleteDoc(doc(as(uid), 'orders/o1/messages/m1')));
+  }
+});
+
+test('chat: customer and owner read messages, also after pickup; others cannot', async () => {
+  await seedOrder('o1', paidAt('ready'));
+  await assertSucceeds(sendChat('alice', 'o1', 'm1', 'customer', 'Hi'));
+  await env.withSecurityRulesDisabled((ctx) =>
+    updateDoc(doc(ctx.firestore(), 'orders/o1'), { status: 'pickedUp' }));
+  const newest = (uid) =>
+    query(collection(as(uid), 'orders/o1/messages'), orderBy('createdAt', 'desc'), limit(200));
+  await assertSucceeds(getDocs(newest('alice')));
+  await assertSucceeds(getDocs(newest('owner')));
+  await assertFails(getDocs(newest('bob')));
+  await assertFails(getDocs(newest('other')));
+  // The send first checks whether its id was already saved.
+  await assertSucceeds(getDoc(doc(as('alice'), 'orders/o1/messages/not-yet')));
+});
+
+test('chat: read marks set your own count to 0 in any status; never the other side', async () => {
+  await seedOrder('o1', paidAt('pickedUp', { chat: { count: 3, customerUnread: 2, storeUnread: 1 } }));
+  await assertFails(updateDoc(doc(as('owner'), 'orders/o1'), { 'chat.customerUnread': 0 }));
+  await assertFails(updateDoc(doc(as('alice'), 'orders/o1'), { 'chat.storeUnread': 0 }));
+  await assertSucceeds(updateDoc(doc(as('alice'), 'orders/o1'), { 'chat.customerUnread': 0 }));
+  await assertSucceeds(updateDoc(doc(as('owner'), 'orders/o1'), { 'chat.storeUnread': 0 }));
+});
+
+test("chat changes can't stamp updatedAt or touch anything else", async () => {
+  await seedOrder('o1', paidAt('ready', { chat: { count: 1, customerUnread: 1, storeUnread: 0 } }));
+  await assertFails(updateDoc(doc(as('alice'), 'orders/o1'),
+    { 'chat.customerUnread': 0, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(as('owner'), 'orders/o1'),
+    { 'chat.storeUnread': 0, status: 'pickedUp' }));
+  await assertFails(updateDoc(doc(as('alice'), 'orders/o1'), { 'chat.extra': 1 }));
 });

@@ -4,6 +4,7 @@ These tests check `../firestore.rules` on the Firestore emulator. They cover:
 
 - **Orders:** who may create, read, list and change an order. Customers send payment proof and cancel. Store owners confirm or reject the payment, move the order along, and decline it.
 - **Receipts:** `orders/{id}/files/receipt`, its size limit, and who may read it.
+- **Chat:** `orders/{id}/messages`. Only the order's customer and its store's owners write, only while the order is confirmed, preparing or ready, and each message must move the order's `chat` counts by one. Messages are never changed or deleted. Reading sets your own unread count to 0, and chat writes never stamp `updatedAt`.
 - **Store settings:** an owner pausing their store, setting GCash, and switching a menu item off.
 - **Invites:** claiming an owner invite code.
 
