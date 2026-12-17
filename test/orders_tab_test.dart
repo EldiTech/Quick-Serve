@@ -60,28 +60,58 @@ FakeOrderRepository _five() => FakeOrderRepository()
     ),
   );
 
+/// The ids of the orders listed, top to bottom.
+List<String> _shown(WidgetTester tester) => [
+  for (final r in tester.widgetList<OrderRow>(find.byType(OrderRow))) r.order.id,
+];
+
 Finder _row(String id) =>
     find.byWidgetPredicate((w) => w is OrderRow && w.order.id == id);
 
 void main() {
-  testWidgets('Current is soonest pickup first; Past is newest first', (
+  testWidgets('Current shows first, soonest pickup first; Past is newest '
+      'first', (tester) async {
+    await _open(tester, _five());
+    expect(find.text('Current · 2'), findsOneWidget);
+    expect(find.text('Past · 3'), findsOneWidget);
+    expect(_shown(tester), ['o2', 'o1']);
+
+    await tester.tap(find.text('Past · 3'));
+    await tester.pumpAndSettle();
+    expect(_shown(tester), ['o5', 'o3', 'o4']);
+
+    await tester.tap(find.text('Current · 2'));
+    await tester.pumpAndSettle();
+    expect(_shown(tester), ['o2', 'o1']);
+  });
+
+  testWidgets('only past orders: opens on Past; Current says nothing is on '
+      'the way and offers the stores', (tester) async {
+    await _open(
+      tester,
+      FakeOrderRepository()
+        ..put('o3', sampleOrder(status: 'pickedUp', payment: {'state': 'received'})),
+    );
+    expect(find.text('Current'), findsOneWidget);
+    expect(_shown(tester), ['o3']);
+
+    await tester.tap(find.text('Current'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OrderRow), findsNothing);
+    expect(find.text('Nothing on the way right now.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Browse stores'));
+    await tester.pumpAndSettle();
+    expect(find.byType(StoresScreen), findsOneWidget);
+  });
+
+  testWidgets('only current orders: Past says there are none yet', (
     tester,
   ) async {
-    await _open(tester, _five());
-    expect(find.text('Current'), findsOneWidget);
-    expect(find.text('Past'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('Current')).dy,
-      lessThan(tester.getTopLeft(find.text('Past')).dy),
-    );
-    expect(
-      tester.widgetList<OrderRow>(find.byType(OrderRow)).map((r) => r.order.id),
-      ['o2', 'o1', 'o5', 'o3', 'o4'],
-    );
-    expect(
-      tester.getTopLeft(_row('o1')).dy,
-      lessThan(tester.getTopLeft(find.text('Past')).dy),
-    );
+    await _open(tester, FakeOrderRepository()..put('o1', sampleOrder()));
+    await tester.tap(find.text('Past'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OrderRow), findsNothing);
+    expect(find.text('No past orders yet.'), findsOneWidget);
   });
 
   testWidgets('a row shows the code, store, items, pickup and status; '
@@ -140,7 +170,7 @@ void main() {
     orders.failWatch = false;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.byType(OrderRow), findsNWidgets(5));
+    expect(_shown(tester), ['o2', 'o1']);
   });
 
   testWidgets("someone else's orders aren't listed", (tester) async {

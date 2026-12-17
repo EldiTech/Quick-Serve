@@ -190,7 +190,14 @@ class FirebaseAccountRepository implements AccountRepository {
     final user = _auth.currentUser;
     if (user == null) return;
     try {
+      final wasVerified = user.emailVerified;
       await user.reload();
+      // The database reads "confirmed" from the sign-in token, which only
+      // learns of it when renewed: renew it now, so the first order works.
+      final now = _auth.currentUser;
+      if (!wasVerified && (now?.emailVerified ?? false)) {
+        await now!.getIdToken(true);
+      }
     } on FirebaseException catch (e) {
       debugPrint('Refreshing the account failed: ${e.code}');
     }

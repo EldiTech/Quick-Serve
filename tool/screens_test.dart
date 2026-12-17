@@ -3,6 +3,7 @@
 // phone. Not part of the test suite; run it with:
 //
 //   flutter test tool/screens_test.dart --update-goldens
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -16,6 +17,9 @@ import 'package:quickserve/auth/sign_up_screen.dart';
 import 'package:quickserve/auth/welcome_screen.dart';
 import 'package:quickserve/account/change_password_screen.dart';
 import 'package:quickserve/common/clock.dart';
+import 'package:quickserve/order/cart.dart';
+import 'package:quickserve/order/checkout_screen.dart';
+import 'package:quickserve/order/order_draft.dart';
 import 'package:quickserve/order/order_repository.dart';
 import 'package:quickserve/orders/order_track_screen.dart';
 import 'package:quickserve/shell/app_shell.dart';
@@ -319,5 +323,53 @@ void main() {
     await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -2000));
     await _settle(tester);
     await _shoot('36_home_small_phone');
+  });
+
+  testWidgets('orders switch and the confirm-email message', (tester) async {
+    final now = DateTime.utc(2026, 12, 15, 2, 0);
+    final orders = FakeOrderRepository()
+      ..put('o1', sampleOrder(status: 'preparing', payment: {'state': 'received'}))
+      ..put('o2', sampleOrder())
+      ..put('o3', sampleOrder(
+          status: 'pickedUp', payment: {'state': 'received'}, createdAt: DateTime.utc(2026, 12, 14)))
+      ..put('o4', sampleOrder(status: 'cancelled', createdAt: DateTime.utc(2026, 12, 13)));
+    final stores = FakeStoreRepository(stores: [sampleStore()]);
+    await _show(tester, FakeAccountRepository.signedIn(), const AppShell(initialTab: AppTab.orders),
+        stores: stores, orders: orders, now: now);
+    await _shoot('37_orders_current');
+
+    await tester.tap(find.text('Past · 2'));
+    await _settle(tester);
+    await _shoot('38_orders_past');
+
+    // Past only, then Current picked: nothing on the way.
+    await _show(tester, FakeAccountRepository.signedIn(), const AppShell(initialTab: AppTab.orders),
+        stores: stores, orders: FakeOrderRepository()..put('o3', sampleOrder(status: 'pickedUp')), now: now);
+    await tester.tap(find.text('Current'));
+    await _settle(tester);
+    await _shoot('39_orders_none_current');
+
+    final cart = MemoryCartStorage()
+      ..saved = jsonEncode(const OrderDraft(
+        storeId: 'drip-and-co',
+        storeName: 'Drip & Co',
+        lines: [OrderLine(id: 'a', productId: 'latte', name: 'Iced Latte', basePrice: 98)],
+      ).toJson());
+    await _show(
+      tester,
+      FakeAccountRepository.signedIn(phone: '09171234567', verified: false),
+      CartScope(
+        storage: cart,
+        child: Builder(builder: (_) => CheckoutScreen(store: sampleStore(), now: () => now)),
+      ),
+      stores: FakeStoreRepository(stores: [sampleStore()], menus: {
+        'drip-and-co': [const Product(id: 'latte', name: 'Iced Latte', price: 98)],
+      }),
+      orders: FakeOrderRepository(),
+      now: now,
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Place order · ₱98'));
+    await _settle(tester);
+    await _shoot('40_checkout_confirm_email');
   });
 }

@@ -291,6 +291,40 @@ void main() {
     expect(_cart(tester).draft!.lines, hasLength(2));
   });
 
+  testWidgets('an unconfirmed email: Place order says to confirm it first '
+      'and sends nothing; Resend link sends one', (tester) async {
+    final accounts = FakeAccountRepository.signedIn(
+      phone: '09171234567',
+      verified: false,
+    );
+    final world = await _open(tester, accounts: accounts);
+    await _tapPlace(tester);
+    expect(find.text('Confirm your email to order'), findsOneWidget);
+    expect(find.textContaining('ana@example.com'), findsOneWidget);
+    expect(world.orders.calls, 0);
+
+    await tester.tap(find.text('Resend link'));
+    await tester.pumpAndSettle();
+    expect(accounts.verificationLinksSent, 1);
+    expect(find.text('Confirm your email to order'), findsNothing);
+    expect(find.text('Link sent to ana@example.com.'), findsOneWidget);
+    expect(find.byType(CheckoutScreen), findsOneWidget);
+    expect(world.orders.calls, 0);
+  });
+
+  testWidgets('an email confirmed in another window: Place order notices '
+      'and sends', (tester) async {
+    final accounts = FakeAccountRepository.signedIn(
+      phone: '09171234567',
+      verified: false,
+    );
+    final world = await _open(tester, accounts: accounts);
+    accounts.confirmEmailElsewhere('ana@example.com');
+    await _tapPlace(tester);
+    expect(find.text('Confirm your email to order'), findsNothing);
+    expect(world.orders.calls, 1);
+  });
+
   testWidgets('a profile with no phone must add one before sending', (
     tester,
   ) async {

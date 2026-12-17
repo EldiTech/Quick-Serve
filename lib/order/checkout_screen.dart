@@ -457,6 +457,34 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     return null;
   }
 
+  /// Orders need a confirmed email. Checks again first, in case the link was
+  /// just opened; if it still isn't confirmed, says so (with a way to get a
+  /// new link) and answers false.
+  Future<bool> _emailConfirmed() async {
+    final accounts = AccountScope.repositoryOf(context);
+    await accounts.refresh();
+    if (!mounted) return false;
+    final user = accounts.currentUser;
+    if (user == null || user.emailVerified) return user != null;
+    final resend = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ConfirmEmailDialog(email: user.email),
+    );
+    if (resend != true || !mounted) return false;
+    final messenger = ScaffoldMessenger.of(context);
+    String said;
+    try {
+      await accounts.sendEmailVerification();
+      said = 'Link sent to ${user.email}.';
+    } on AccountException catch (e) {
+      said = e.message;
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(said)));
+    return false;
+  }
+
   Future<void> _place(List<PricedLine>? lines) async {
     if (_sending || lines == null) return;
     final user = AccountScope.userOf(context);
@@ -476,6 +504,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       }
       return;
     }
+    if (!user.emailVerified && !await _emailConfirmed()) return;
+    if (!mounted) return;
     final formOk = _form.currentState!.validate();
     if (_store.note.isNotEmpty && !_terms) {
       setState(() => _termsError = true);
@@ -613,4 +643,39 @@ class _SummaryRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Said when someone taps Place order before confirming their email. Pops
+/// true for Resend link.
+class _ConfirmEmailDialog extends StatelessWidget {
+  const _ConfirmEmailDialog({required this.email});
+
+  final String email;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    icon: const Icon(
+      Icons.mark_email_unread_rounded,
+      color: Brand.royal,
+      size: 36,
+    ),
+    title: const Text('Confirm your email to order'),
+    content: Text(
+      'Stores take orders only from confirmed accounts. Open the link we '
+      'sent to $email, then come back and tap Place order again.',
+      textAlign: TextAlign.center,
+      style: Brand.text(16, weight: 600, color: Brand.slate, height: 1.4),
+    ),
+    actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(true),
+        child: const Text('Resend link'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.of(context).pop(false),
+        child: const Text('OK'),
+      ),
+    ],
+  );
 }

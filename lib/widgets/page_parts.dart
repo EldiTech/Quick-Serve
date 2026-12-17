@@ -313,6 +313,52 @@ class SectionHeading extends StatelessWidget {
   );
 }
 
+/// A page's main filter, each choice its own button across the full width,
+/// the picked one filled navy: Food | Beverages | Add-ons on a store, Current
+/// | Past on Orders. Each choice is (key, label); a label shrinks a little
+/// rather than wrap.
+class FilterSwitch<T> extends StatelessWidget {
+  const FilterSwitch({
+    super.key,
+    required this.selected,
+    required this.choices,
+    required this.onChanged,
+  });
+
+  final T selected;
+  final List<(T, String)> choices;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: SegmentedButton<T>(
+      showSelectedIcon: false,
+      segments: [
+        for (final (key, label) in choices)
+          ButtonSegment(
+            value: key,
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, maxLines: 1),
+            ),
+          ),
+      ],
+      selected: {selected},
+      onSelectionChanged: (picked) => onChanged(picked.first),
+      style: SegmentedButton.styleFrom(
+        foregroundColor: Brand.navy,
+        selectedForegroundColor: Brand.paperLight,
+        selectedBackgroundColor: Brand.navy,
+        backgroundColor: Brand.paperLight,
+        side: const BorderSide(color: Brand.mist, width: 1.5),
+        textStyle: Brand.text(16, weight: 800),
+        minimumSize: const Size.fromHeight(46),
+      ),
+    ),
+  );
+}
+
 /// A big pale chef's hat outline, tilted, for [Positioned] behind a page's
 /// text; cropped by the screen edge.
 class HatWatermark extends StatelessWidget {

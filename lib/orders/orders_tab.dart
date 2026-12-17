@@ -89,7 +89,12 @@ class _MyOrders extends StatefulWidget {
   State<_MyOrders> createState() => _MyOrdersState();
 }
 
+/// The two sides of the list: orders still on their way, and the rest.
+enum _Side { current, past }
+
 class _MyOrdersState extends State<_MyOrders> {
+  /// The side picked; null until the person picks one.
+  _Side? _side;
   OrderRepository? _repository;
   late Stream<List<OrderRecord>> _orders;
 
@@ -140,24 +145,48 @@ class _MyOrdersState extends State<_MyOrders> {
           for (final o in orders)
             if (!o.isCurrent) o,
         ]..sort(_newestFirst);
+        // Until a side is picked: Current when something is on its way.
+        final side = _side ?? (current.isNotEmpty ? _Side.current : _Side.past);
+        final shown = side == _Side.current ? current : past;
         return _Page(
           watermark: true,
           children: [
-            if (current.isNotEmpty) ...[
-              const SectionHeading('Current'),
-              _Rows(orders: current, now: now, onTap: _open),
-              const SizedBox(height: 24),
-            ],
-            if (past.isNotEmpty) ...[
-              const SectionHeading('Past'),
-              _Rows(orders: past, now: now, onTap: _open),
-            ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: FilterSwitch<_Side>(
+                selected: side,
+                choices: [
+                  (_Side.current, _label('Current', current.length)),
+                  (_Side.past, _label('Past', past.length)),
+                ],
+                onChanged: (picked) => setState(() => _side = picked),
+              ),
+            ),
+            if (shown.isNotEmpty)
+              _Rows(orders: shown, now: now, onTap: _open)
+            else if (side == _Side.current)
+              _MessageCard(
+                icon: Icons.receipt_long_rounded,
+                title: 'Nothing on the way right now.',
+                body: 'Orders you place show here until you pick them up.',
+                action: 'Browse stores',
+                onAction: () => AppShell.showTab(AppTab.stores),
+              )
+            else
+              const _MessageCard(
+                icon: Icons.history_rounded,
+                title: 'No past orders yet.',
+                body: 'Picked-up and cancelled orders show here.',
+              ),
           ],
         );
       },
     );
   }
 }
+
+/// "Current · 2"; just "Current" when there are none.
+String _label(String name, int count) => count == 0 ? name : '$name · $count';
 
 int _soonestPickupFirst(OrderRecord a, OrderRecord b) {
   final byPickup = a.pickupAt.compareTo(b.pickupAt);
@@ -202,19 +231,21 @@ class _Rows extends StatelessWidget {
   );
 }
 
-/// A card with an icon, a message and one button.
+/// A card with an icon, a message and, when given, one button.
 class _MessageCard extends StatelessWidget {
   const _MessageCard({
     required this.icon,
     required this.title,
-    required this.action,
-    required this.onAction,
+    this.body,
+    this.action,
+    this.onAction,
   });
 
   final IconData icon;
   final String title;
-  final String action;
-  final VoidCallback onAction;
+  final String? body;
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +256,7 @@ class _MessageCard extends StatelessWidget {
         child: _MessageBody(
           leading: IconDisc(icon, size: 46),
           title: title,
+          body: body,
           action: action,
           onAction: onAction,
         ),
@@ -233,7 +265,7 @@ class _MessageCard extends StatelessWidget {
   }
 }
 
-/// A message and its one button underneath. Beside a [leading] icon the
+/// A message and, when given, its one button underneath. Beside a [leading] icon the
 /// words line up on the left, as on a card; without one they are centred,
 /// as under a drawing.
 class _MessageBody extends StatelessWidget {
@@ -241,15 +273,15 @@ class _MessageBody extends StatelessWidget {
     this.leading,
     required this.title,
     this.body,
-    required this.action,
-    required this.onAction,
+    this.action,
+    this.onAction,
   });
 
   final Widget? leading;
   final String title;
   final String? body;
-  final String action;
-  final VoidCallback onAction;
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -299,15 +331,17 @@ class _MessageBody extends StatelessWidget {
               ),
             ],
           ),
-        const SizedBox(height: 14),
-        FilledButton(
-          onPressed: onAction,
-          style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            textStyle: Brand.text(16, weight: 800),
+        if (action case final action?) ...[
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: onAction,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              textStyle: Brand.text(16, weight: 800),
+            ),
+            child: Text(action),
           ),
-          child: Text(action),
-        ),
+        ],
       ],
     );
   }

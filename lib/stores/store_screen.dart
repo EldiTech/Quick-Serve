@@ -11,6 +11,7 @@ import '../theme/brand.dart';
 import '../widgets/menu_description.dart';
 import '../widgets/micro_motion.dart';
 import '../widgets/page_controls.dart';
+import '../widgets/page_parts.dart' show FilterSwitch;
 import '../widgets/paper_backdrop.dart';
 import '../widgets/placeholders.dart';
 import '../widgets/store_card.dart' show OpenStatusText, categoryIcon;
@@ -182,9 +183,9 @@ class _StoreScreenState extends State<StoreScreen> with LiveStore<StoreScreen> {
                         SliverPadding(
                           padding: EdgeInsets.fromLTRB(side, 8, side, 4),
                           sliver: SliverToBoxAdapter(
-                            child: _TabSwitch(
-                              tab: tab,
-                              tabs: tabs,
+                            child: FilterSwitch(
+                              selected: tab,
+                              choices: tabs,
                               onChanged: _showTab,
                             ),
                           ),
@@ -702,44 +703,6 @@ class _OrderNote extends StatelessWidget {
   );
 }
 
-/// The page's main filter, each choice its own button: Food | Beverages |
-/// Add-ons, or Products | Add-ons for a store without categories. Each entry
-/// is (key, label).
-class _TabSwitch extends StatelessWidget {
-  const _TabSwitch({
-    required this.tab,
-    required this.tabs,
-    required this.onChanged,
-  });
-
-  final String tab;
-  final List<(String, String)> tabs;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: double.infinity,
-    child: SegmentedButton<String>(
-      showSelectedIcon: false,
-      segments: [
-        for (final (key, label) in tabs)
-          ButtonSegment(value: key, label: _OneLine(label)),
-      ],
-      selected: {tab},
-      onSelectionChanged: (picked) => onChanged(picked.first),
-      style: SegmentedButton.styleFrom(
-        foregroundColor: Brand.navy,
-        selectedForegroundColor: Brand.paperLight,
-        selectedBackgroundColor: Brand.navy,
-        backgroundColor: Brand.paperLight,
-        side: const BorderSide(color: Brand.mist, width: 1.5),
-        textStyle: Brand.text(16, weight: 800),
-        minimumSize: const Size.fromHeight(46),
-      ),
-    ),
-  );
-}
-
 /// A list heading: the name, then a hairline that fades out to the right.
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.title);
@@ -791,17 +754,6 @@ class _SectionTitle extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// A label that shrinks a little rather than wrapping.
-class _OneLine extends StatelessWidget {
-  const _OneLine(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) =>
-      FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1));
 }
 
 /// One product: its picture, then the name, what it is, and below those the
