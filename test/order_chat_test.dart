@@ -107,6 +107,25 @@ void main() {
     expect(_o1(orders).customerUnread, 1);
   });
 
+  testWidgets('on a 360-wide phone no quick reply runs off the screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final (side, replies) in [
+      (ChatSide.customer, customerQuickReplies),
+      (ChatSide.store, storeQuickReplies),
+    ]) {
+      await _openChat(tester, side: side);
+      for (final reply in replies) {
+        final chip = tester.getRect(find.widgetWithText(ActionChip, reply));
+        expect(chip.left, greaterThanOrEqualTo(0), reason: reply);
+        expect(chip.right, lessThanOrEqualTo(360), reason: reply);
+      }
+    }
+  });
+
   testWidgets('my messages sit right, theirs left, each with its time', (
     tester,
   ) async {

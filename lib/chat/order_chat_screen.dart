@@ -460,22 +460,22 @@ class _Composer extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // One row that scrolls sideways, so the box to write in keeps
-              // its room when the keyboard is up.
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              // The replies wrap onto a second line rather than run off the
+              // edge: the store's longest one is the one it needs most.
+              Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    for (final reply in quickReplies)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ActionChip(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final reply in quickReplies)
+                        ActionChip(
                           label: Text(reply),
                           onPressed: () => onQuickReply(reply),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 10),

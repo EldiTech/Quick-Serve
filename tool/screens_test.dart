@@ -364,6 +364,13 @@ void main() {
         orders: talked('pickedUp'), now: now);
     await _shoot('43_chat_store_closed');
 
+    // The store's side open on the narrowest phone: its longest quick reply
+    // wraps to a second line rather than running off the edge.
+    await _show(tester, FakeAccountRepository.signedIn(),
+        const OrderChatScreen(orderId: 'o1', side: ChatSide.store),
+        size: const Size(360, 740), orders: talked('preparing'), now: now);
+    await _shoot('46_chat_store_open');
+
     final unread = FakeOrderRepository()
       ..put('o1', sampleOrder(status: 'confirmed', payment: {'state': 'received'},
           chat: {'count': 2, 'storeUnread': 2}))
