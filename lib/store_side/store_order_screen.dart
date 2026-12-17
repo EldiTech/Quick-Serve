@@ -2,8 +2,10 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../chat/chat_parts.dart';
 import '../common/clock.dart';
 import '../device/device_services.dart';
+import '../order/chat_message.dart';
 import '../order/order_record.dart';
 import '../order/order_repository.dart';
 import '../order/pickup.dart';
@@ -178,6 +180,10 @@ class _OrderDetails extends StatelessWidget {
             ),
           const SizedBox(height: 14),
           _Customer(order),
+          if (order.hasChat) ...[
+            const SizedBox(height: 12),
+            ChatButton(order: order, side: ChatSide.store),
+          ],
           const SizedBox(height: 16),
           Text(
             'Pickup: ${pickupLabel(asap: order.asap, at: order.pickupAt, now: now)}',

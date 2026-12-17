@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:quickserve/chat/order_chat_screen.dart';
+import 'package:quickserve/order/chat_message.dart';
 import 'package:quickserve/order/order_record.dart';
 import 'package:quickserve/order/order_repository.dart';
 import 'package:quickserve/store_side/store_side_screen.dart';
@@ -75,11 +77,16 @@ Map<String, dynamic> _checking({String? ref = '1234567890123'}) => sampleOrder(
   updatedAt: _nineAm,
 );
 
-/// Paid, and at [status].
-Map<String, dynamic> _paid(String status, {DateTime? updatedAt}) => sampleOrder(
+/// Paid, and at [status], with the chat counts in [chat].
+Map<String, dynamic> _paid(
+  String status, {
+  DateTime? updatedAt,
+  Map<String, Object?>? chat,
+}) => sampleOrder(
   status: status,
   payment: const {'state': 'received'},
   updatedAt: updatedAt,
+  chat: chat,
 );
 
 String? _status(FakeOrderRepository orders, String id) =>
@@ -294,6 +301,42 @@ void main() {
       expect(
         find.text(
           'No orders right now. New orders ring while this screen is open.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      "a customer's message rings and shows on the board; reading it doesn't "
+      'ring',
+      (tester) async {
+        final device = FakeDeviceServices();
+        final orders = FakeOrderRepository()..put('o1', _paid('confirmed'));
+        await _openBoard(tester, orders, device: device);
+        expect(device.rings, 0);
+
+        orders.otherSideSends('o1', ChatSide.customer, 'Hi');
+        await tester.pumpAndSettle();
+        expect(device.rings, 1);
+        expect(find.text('1 new message'), findsOneWidget);
+
+        await orders.markChatRead('o1', ChatSide.store);
+        await tester.pumpAndSettle();
+        expect(device.rings, 1);
+        expect(find.text('1 new message'), findsNothing);
+      },
+    );
+
+    testWidgets('the Orders tab badge counts unread chats', (tester) async {
+      await _openBoard(
+        tester,
+        FakeOrderRepository()
+          ..put('o1', _paid('preparing', chat: {'count': 1, 'storeUnread': 1})),
+      );
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('1'),
         ),
         findsOneWidget,
       );
@@ -513,6 +556,21 @@ void main() {
       expect(find.text('Cancelled'), findsOneWidget);
       expect(_button('Payment received'), findsNothing);
       expect(_button('Decline order'), findsNothing);
+    });
+
+    testWidgets('the order screen offers Chat with Ana Santos, as the store', (
+      tester,
+    ) async {
+      await _openBoard(
+        tester,
+        FakeOrderRepository()..put('o1', _paid('preparing')),
+      );
+      await _openOrder(tester, 'o1');
+      await _press(tester, 'Chat with Ana Santos');
+      expect(
+        tester.widget<OrderChatScreen>(find.byType(OrderChatScreen)).side,
+        ChatSide.store,
+      );
     });
   });
 }

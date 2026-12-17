@@ -20,7 +20,8 @@ class StoreSideScreen extends StatefulWidget {
 class _StoreSideScreenState extends State<StoreSideScreen> {
   var _tab = 0;
 
-  /// Orders with a receipt waiting, for the badge on Orders.
+  /// Orders needing a look (a receipt waiting, or messages unread), for the
+  /// badge on Orders.
   var _needsAction = 0;
   StoreRepository? _repository;
   late Stream<List<Store>> _stores;
@@ -86,7 +87,7 @@ class _StoreSideScreenState extends State<StoreSideScreen> {
     );
   }
 
-  /// [icon] with the number of receipts waiting, when there are any.
+  /// [icon] with the number of orders needing a look, when there are any.
   Widget _counted(Widget icon) => Badge(
     isLabelVisible: _needsAction > 0,
     label: Text('$_needsAction'),

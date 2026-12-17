@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../chat/chat_parts.dart';
 import '../common/clock.dart';
 import '../device/device_services.dart';
 import '../order/order_bar.dart';
@@ -19,15 +20,15 @@ import 'side_parts.dart';
 import 'store_order_screen.dart';
 
 /// A store's orders, live, by what to do next: New, To prepare, Preparing,
-/// Ready, then Done today. Rings when an order arrives or a receipt comes
-/// in while it is open.
+/// Ready, then Done today. Rings when an order arrives, a receipt comes in
+/// or a customer writes in an order's chat while it is open.
 class OrdersBoard extends StatefulWidget {
   const OrdersBoard({super.key, required this.storeId, this.onNeedsAction});
 
   final String storeId;
 
-  /// Told how many orders have a receipt waiting (sent and checking),
-  /// each time that number changes.
+  /// Told how many orders need a look (a receipt waiting, or messages the
+  /// store hasn't read), each time that number changes.
   final ValueChanged<int>? onNeedsAction;
 
   @override
@@ -45,10 +46,10 @@ class _OrdersBoardState extends State<OrdersBoard> {
   List<OrderRecord>? _orders;
   Object? _error;
 
-  /// Every order's status and payment as last heard, to tell what's new;
-  /// null until the first list. Kept across a new day's subscription, so
-  /// that one doesn't count as new.
-  Map<String, (OrderStatus, PaymentState)>? _seen;
+  /// Every order's status, payment and unread messages as last heard, to
+  /// tell what's new; null until the first list. Kept across a new day's
+  /// subscription, so that one doesn't count as new.
+  Map<String, (OrderStatus, PaymentState, int)>? _seen;
 
   /// The last count given to [OrdersBoard.onNeedsAction].
   int? _needsAction;
@@ -112,16 +113,23 @@ class _OrdersBoardState extends State<OrdersBoard> {
         orders.any((o) {
           final before = seen[o.id];
           if (before == null) return o.status == OrderStatus.sent;
-          return o.payment == PaymentState.checking &&
-              before.$2 != PaymentState.checking;
+          return (o.payment == PaymentState.checking &&
+                  before.$2 != PaymentState.checking) ||
+              // A new message from the customer; reading one doesn't ring.
+              o.storeUnread > before.$3;
         });
-    _seen = {...?seen, for (final o in orders) o.id: (o.status, o.payment)};
+    _seen = {
+      ...?seen,
+      for (final o in orders) o.id: (o.status, o.payment, o.storeUnread),
+    };
     if (ring) unawaited(DeviceScope.of(context).ring());
     setState(() {
       _orders = orders;
       _error = null;
     });
-    final needsAction = orders.where(_receiptWaiting).length;
+    final needsAction = orders
+        .where((o) => _receiptWaiting(o) || o.storeUnread > 0)
+        .length;
     if (needsAction != _needsAction) {
       _needsAction = needsAction;
       widget.onNeedsAction?.call(needsAction);
@@ -332,6 +340,10 @@ class _BoardRow extends StatelessWidget {
                       // cut off and the pickup time wrapped.
                       const SizedBox(height: 8),
                       StatusChip(order.storeChip),
+                      if (order.storeUnread > 0) ...[
+                        const SizedBox(height: 6),
+                        UnreadLine(order.storeUnread),
+                      ],
                     ],
                   ),
                 ),
