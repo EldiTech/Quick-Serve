@@ -202,7 +202,8 @@ class FakeOrderRepository implements OrderRepository {
   var failSends = 0;
 
   /// This many sends are saved, then report failure (an answer lost on the
-  /// way back).
+  /// way back). The connection dropped both ways: nobody here hears of the
+  /// save until the next [notify].
   var sendCommitThenFail = 0;
 
   /// While set and not complete, sends wait for it.
@@ -243,11 +244,13 @@ class FakeOrderRepository implements OrderRepository {
     if (data == null || !OrderRecord.fromMap(orderId, data).chatOpen) {
       throw const OrderException(chatClosedMessage);
     }
+    final lost = sendCommitThenFail > 0;
     _saveMessage(
       orderId,
       ChatMessage(id: id, from: from, uid: uid, text: text, sentAt: clock()),
+      quiet: lost,
     );
-    if (sendCommitThenFail > 0) {
+    if (lost) {
       sendCommitThenFail--;
       throw const OrderException(chatNotSentMessage);
     }
@@ -269,15 +272,19 @@ class FakeOrderRepository implements OrderRepository {
         ),
       );
 
-  void _saveMessage(String orderId, ChatMessage message) {
+  void _saveMessage(String orderId, ChatMessage message, {bool quiet = false}) {
     final record = OrderRecord.fromMap(orderId, placed[orderId]!);
     (messages[orderId] ??= []).add(message);
-    _applyChat(orderId, chatBump(record, message.from));
+    _applyChat(orderId, chatBump(record, message.from), quiet: quiet);
   }
 
   /// Merges chat changes (field paths such as 'chat.count') into the order,
-  /// leaving updatedAt alone, then tells every listener.
-  void _applyChat(String orderId, Map<String, Object> change) {
+  /// leaving updatedAt alone, then tells every listener unless [quiet].
+  void _applyChat(
+    String orderId,
+    Map<String, Object> change, {
+    bool quiet = false,
+  }) {
     final data = placed[orderId]!;
     final chat = <String, Object?>{
       if (data['chat'] case final Map<Object?, Object?> old)
@@ -287,7 +294,7 @@ class FakeOrderRepository implements OrderRepository {
       chat[key.substring('chat.'.length)] = value;
     }
     placed[orderId] = {...data, 'chat': chat};
-    notify();
+    if (!quiet) notify();
   }
 
   @override
