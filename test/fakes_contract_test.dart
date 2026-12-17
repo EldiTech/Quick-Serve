@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quickserve/order/chat_message.dart';
 import 'package:quickserve/order/order_record.dart';
 import 'package:quickserve/order/order_repository.dart';
 import 'package:quickserve/order/pickup.dart';
@@ -198,6 +199,97 @@ void main() {
           ),
         );
       }
+    });
+  });
+
+  group('chat', () {
+    late FakeOrderRepository orders;
+    final stamped = DateTime.utc(2026, 12, 15, 3);
+    setUp(
+      () => orders = FakeOrderRepository()
+        ..put(
+          'o1',
+          sampleOrder(
+            status: 'confirmed',
+            payment: {'state': 'received'},
+            updatedAt: stamped,
+          ),
+        ),
+    );
+    OrderRecord o1() => OrderRecord.fromMap('o1', orders.placed['o1']!);
+    Matcher failsWith(String message) => throwsA(
+      isA<OrderException>().having((e) => e.message, 'message', message),
+    );
+
+    test('sending and reading leave updatedAt alone', () async {
+      await orders.sendMessage(
+        'o1',
+        from: ChatSide.customer,
+        uid: 'user1abc',
+        id: orders.newMessageId('o1'),
+        text: 'On my way',
+      );
+      expect(
+        (o1().chatCount, o1().storeUnread, o1().customerUnread),
+        (1, 1, 0),
+      );
+      orders.otherSideSends('o1', ChatSide.store, 'Almost ready');
+      await orders.markChatRead('o1', ChatSide.customer);
+      expect(
+        (o1().chatCount, o1().customerUnread, o1().storeUnread),
+        (2, 0, 1),
+      );
+      expect(o1().updatedAt, stamped);
+      expect(
+        [for (final m in await orders.watchMessages('o1').first) m.text],
+        ['On my way', 'Almost ready'],
+      );
+    });
+
+    test('a retry of a saved message writes nothing', () async {
+      orders.sendCommitThenFail = 1;
+      await expectLater(
+        orders.sendMessage(
+          'o1',
+          from: ChatSide.customer,
+          uid: 'u',
+          id: 'm1',
+          text: 'Hi',
+        ),
+        failsWith(chatNotSentMessage),
+      );
+      await orders.sendMessage(
+        'o1',
+        from: ChatSide.customer,
+        uid: 'u',
+        id: 'm1',
+        text: 'Hi',
+      );
+      expect(orders.messages['o1'], hasLength(1));
+      expect(o1().storeUnread, 1);
+      expect(orders.sentIds, ['m1', 'm1']);
+    });
+
+    test('a closed chat refuses and writes nothing', () async {
+      orders.storeSets('o1', {'status': 'pickedUp'});
+      await expectLater(
+        orders.sendMessage(
+          'o1',
+          from: ChatSide.customer,
+          uid: 'u',
+          id: 'm1',
+          text: 'Hi',
+        ),
+        failsWith(chatClosedMessage),
+      );
+      expect(orders.messages['o1'], isNull);
+    });
+
+    test('a status change after a message still goes through', () async {
+      final seen = o1();
+      orders.otherSideSends('o1', ChatSide.customer, "I'm here");
+      await orders.change(seen, seen.startPreparingChange());
+      expect(orders.placed['o1']!['status'], 'preparing');
     });
   });
 }

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:quickserve/device/device_services.dart';
+import 'package:quickserve/order/chat_message.dart';
 import 'package:quickserve/order/order_record.dart';
 import 'package:quickserve/order/order_repository.dart';
 
@@ -186,5 +187,113 @@ class FakeOrderRepository implements OrderRepository {
   Future<Uint8List?> receipt(String orderId) async {
     receiptLoads++;
     return receipts[orderId];
+  }
+
+  // ---- Chat ----
+
+  /// Chat messages by order id, in the order they were saved (the fake's
+  /// clock doesn't move, so they're never sorted by time).
+  final messages = <String, List<ChatMessage>>{};
+
+  /// The id of every send attempt, in order.
+  final sentIds = <String>[];
+
+  /// This many sends fail as if offline: nothing is saved.
+  var failSends = 0;
+
+  /// This many sends are saved, then report failure (an answer lost on the
+  /// way back).
+  var sendCommitThenFail = 0;
+
+  /// While set and not complete, sends wait for it.
+  Completer<void>? sendHold;
+
+  /// While set, read marks are counted but change nothing (refused, or
+  /// never arriving).
+  var failMarkRead = false;
+
+  /// Every read mark attempted.
+  var markReadCalls = 0;
+
+  var _nextMessage = 0;
+
+  @override
+  String newMessageId(String orderId) => 'm${++_nextMessage}';
+
+  @override
+  Stream<List<ChatMessage>> watchMessages(String orderId) =>
+      _watch(() => [...?messages[orderId]]);
+
+  @override
+  Future<void> sendMessage(
+    String orderId, {
+    required ChatSide from,
+    required String uid,
+    required String id,
+    required String text,
+  }) async {
+    sentIds.add(id);
+    if (sendHold case final hold?) await hold.future;
+    if (failSends > 0) {
+      failSends--;
+      throw const OrderException(chatNotSentMessage);
+    }
+    if (messages[orderId]?.any((m) => m.id == id) ?? false) return;
+    final data = placed[orderId];
+    if (data == null || !OrderRecord.fromMap(orderId, data).chatOpen) {
+      throw const OrderException(chatClosedMessage);
+    }
+    _saveMessage(
+      orderId,
+      ChatMessage(id: id, from: from, uid: uid, text: text, sentAt: clock()),
+    );
+    if (sendCommitThenFail > 0) {
+      sendCommitThenFail--;
+      throw const OrderException(chatNotSentMessage);
+    }
+  }
+
+  /// The other phone sends [text] as [from]: saved at once, with the
+  /// order's chat counts moved, as Firestore would.
+  void otherSideSends(String orderId, ChatSide from, String text) =>
+      _saveMessage(
+        orderId,
+        ChatMessage(
+          id: newMessageId(orderId),
+          from: from,
+          uid: from == ChatSide.store
+              ? 'owner'
+              : placed[orderId]!['uid'] as String,
+          text: text,
+          sentAt: clock(),
+        ),
+      );
+
+  void _saveMessage(String orderId, ChatMessage message) {
+    final record = OrderRecord.fromMap(orderId, placed[orderId]!);
+    (messages[orderId] ??= []).add(message);
+    _applyChat(orderId, chatBump(record, message.from));
+  }
+
+  /// Merges chat changes (field paths such as 'chat.count') into the order,
+  /// leaving updatedAt alone, then tells every listener.
+  void _applyChat(String orderId, Map<String, Object> change) {
+    final data = placed[orderId]!;
+    final chat = <String, Object?>{
+      if (data['chat'] case final Map<Object?, Object?> old)
+        for (final MapEntry(:key, :value) in old.entries) '$key': value,
+    };
+    for (final MapEntry(:key, :value) in change.entries) {
+      chat[key.substring('chat.'.length)] = value;
+    }
+    placed[orderId] = {...data, 'chat': chat};
+    notify();
+  }
+
+  @override
+  Future<void> markChatRead(String orderId, ChatSide side) async {
+    markReadCalls++;
+    if (failMarkRead || !placed.containsKey(orderId)) return;
+    _applyChat(orderId, chatReadChange(side));
   }
 }

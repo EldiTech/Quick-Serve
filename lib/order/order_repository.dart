@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../device/device_services.dart';
 import '../firebase_options.dart';
+import 'chat_message.dart';
 import 'order_draft.dart';
 import 'order_record.dart';
 
@@ -84,6 +85,32 @@ abstract interface class OrderRepository {
   /// The order's receipt picture; null when there's none (or it can't be
   /// loaded).
   Future<Uint8List?> receipt(String orderId);
+
+  /// A new id for a message in [orderId]'s chat; works offline. Made before
+  /// sending, so trying again can never post the message twice.
+  String newMessageId(String orderId);
+
+  /// The order's chat, live: the newest 200 messages, oldest first.
+  Stream<List<ChatMessage>> watchMessages(String orderId);
+
+  /// Sends [text] from [from] (signed in as [uid]) as the message [id], once:
+  /// when [id] was already saved (an earlier try that got through after
+  /// all), nothing more is written. Moves the order's chat counts in the
+  /// same transaction. Fails with an [OrderException]: [chatClosedMessage]
+  /// when the order's chat isn't open (nothing written), [chatNotSentMessage]
+  /// when it didn't reach the server.
+  Future<void> sendMessage(
+    String orderId, {
+    required ChatSide from,
+    required String uid,
+    required String id,
+    required String text,
+  });
+
+  /// [side] has read the order's chat: its unread count goes back to 0.
+  /// Never throws; a failure is only logged (the count stays until the next
+  /// message is read).
+  Future<void> markChatRead(String orderId, ChatSide side);
 }
 
 /// Orders in the Firestore `orders` collection.
@@ -281,6 +308,81 @@ class FirestoreOrderRepository implements OrderRepository {
       return null;
     }
   }
+
+  CollectionReference<Map<String, dynamic>> _messages(String orderId) =>
+      _orders.doc(orderId).collection('messages');
+
+  @override
+  String newMessageId(String orderId) => _messages(orderId).doc().id;
+
+  @override
+  Stream<List<ChatMessage>> watchMessages(String orderId) => _messages(orderId)
+      .orderBy('createdAt', descending: true)
+      .limit(200)
+      .snapshots()
+      .map(
+        (snap) => [
+          for (final d in snap.docs.reversed)
+            ChatMessage.fromMap(d.id, d.data()),
+        ],
+      );
+
+  @override
+  Future<void> sendMessage(
+    String orderId, {
+    required ChatSide from,
+    required String uid,
+    required String id,
+    required String text,
+  }) async {
+    final order = _orders.doc(orderId);
+    final message = _messages(orderId).doc(id);
+    final bool sent;
+    try {
+      // A transaction: it needs the server (nothing waits offline to arrive
+      // by itself later), it re-reads the order so no message lands after
+      // the chat has closed, and it checks whether this id already got
+      // through (a retry after a lost answer).
+      sent = await _db
+          .runTransaction<bool>((tx) async {
+            final saved = await tx.get(message);
+            final snap = await tx.get(order);
+            if (saved.exists) return true;
+            final data = snap.data();
+            if (!snap.exists || data == null) return false;
+            final record = OrderRecord.fromMap(snap.id, data);
+            if (!record.chatOpen) return false;
+            tx.set(message, {
+              'from': from.name,
+              'uid': uid,
+              'text': text,
+              'createdAt': FieldValue.serverTimestamp(),
+            });
+            tx.update(order, chatBump(record, from));
+            return true;
+          })
+          .timeout(timeout);
+    } on FirebaseException catch (e) {
+      debugPrint('Message not sent: ${e.code} ${e.message}');
+      throw const OrderException(chatNotSentMessage);
+    } on TimeoutException {
+      throw const OrderException(chatNotSentMessage);
+    } on SocketException {
+      throw const OrderException(chatNotSentMessage);
+    }
+    if (!sent) throw const OrderException(chatClosedMessage);
+  }
+
+  /// A plain update, not a transaction: offline it waits and goes later,
+  /// which is fine for a read mark (nothing on screen claims it's done).
+  @override
+  Future<void> markChatRead(String orderId, ChatSide side) async {
+    try {
+      await _orders.doc(orderId).update(chatReadChange(side)).timeout(timeout);
+    } on Object catch (e) {
+      debugPrint('Chat not marked read: $e');
+    }
+  }
 }
 
 /// Used where Firebase isn't set up: nothing can be sent.
@@ -325,6 +427,25 @@ class UnavailableOrderRepository implements OrderRepository {
 
   @override
   Future<Uint8List?> receipt(String orderId) async => null;
+
+  @override
+  String newMessageId(String orderId) => newOrderId();
+
+  @override
+  Stream<List<ChatMessage>> watchMessages(String orderId) =>
+      Stream.value(const []);
+
+  @override
+  Future<void> sendMessage(
+    String orderId, {
+    required ChatSide from,
+    required String uid,
+    required String id,
+    required String text,
+  }) async => throw const OrderException(chatNotSentMessage);
+
+  @override
+  Future<void> markChatRead(String orderId, ChatSide side) async {}
 }
 
 /// Hands an [OrderRepository] down the tree; without one above it,
