@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:quickserve/chat/chat_parts.dart';
@@ -124,6 +125,38 @@ void main() {
         expect(chip.right, lessThanOrEqualTo(360), reason: reply);
       }
     }
+  });
+
+  testWidgets('a new message from the other side is read aloud once; the '
+      'ones there on opening, and my own, are not', (tester) async {
+    final said = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+      SystemChannels.accessibility,
+      (message) async {
+        if (message case {
+          'type': 'announce',
+          'data': {'message': final String m},
+        }) {
+          said.add(m);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<Object?>(
+            SystemChannels.accessibility,
+            null,
+          ),
+    );
+    final orders = FakeOrderRepository()..put('o1', _paid('preparing'));
+    orders.otherSideSends('o1', ChatSide.store, 'Your order is in');
+    await _openChat(tester, orders: orders);
+    await _write(tester, 'On my way');
+    expect(said, isEmpty);
+    orders.otherSideSends('o1', ChatSide.store, 'Almost ready');
+    await tester.pumpAndSettle();
+    expect(said, ['Drip & Co: Almost ready']);
   });
 
   testWidgets('my messages sit right, theirs left, each with its time', (

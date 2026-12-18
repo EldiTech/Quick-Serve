@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../account/account.dart';
@@ -142,11 +143,32 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
   }
 
   void _heardMessages(List<ChatMessage> saved) {
+    _readAloud(saved);
     final ids = {for (final m in saved) m.id};
     setState(() {
       _saved = saved;
       _drafts.removeWhere((d) => ids.contains(d.id));
     });
+  }
+
+  /// For screen readers: says each new message from the other side as it
+  /// arrives, e.g. "Drip & Co: Almost ready". Not the ones already there
+  /// when the chat opens, and not my own (their bubbles say how they went).
+  void _readAloud(List<ChatMessage> saved) {
+    final before = _saved;
+    final order = _order;
+    if (before == null || order == null) return;
+    final known = {for (final m in before) m.id};
+    for (final m in saved) {
+      if (known.contains(m.id) || m.from == widget.side) continue;
+      unawaited(
+        SemanticsService.sendAnnouncement(
+          View.of(context),
+          '${chatPartner(order, widget.side)}: ${m.text}',
+          Directionality.of(context),
+        ),
+      );
+    }
   }
 
   void _send(String raw) {
