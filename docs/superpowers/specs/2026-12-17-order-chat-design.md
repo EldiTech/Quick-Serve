@@ -70,9 +70,9 @@ A chat on each order between the customer and the store. It lets them sort out t
 - **Messages:**
   - Stored at `orders/{orderId}/messages/{messageId}` = `{from: 'customer' | 'store', uid, text, createdAt}`.
   - The id is made on the device before sending, so "Tap to try again" can never post the same message twice.
-- **Counts on the order:** `chat: {count, customerUnread, storeUnread}`.
-  - Sending a message adds one to `count` and one to the other side's unread count, in the same write as the message. The rules require this.
-  - Opening the chat sets your own unread count to 0.
+- **Counts on the order:** `chat: {count, customerUnread, storeUnread, last}`.
+  - Sending a message adds one to `count` and one to the other side's unread count, and sets `last` to the message's id, in the same write as the message. The rules require this: counts move only with the one new message `last` names, and a message is accepted only if the order names it. So every count matches a real message. *(Added after the review.)*
+  - Opening the chat sets your own unread count to 0. The mark also writes `count` as the screen saw it: if a newer message got in first (a mark sent with no signal arriving late), that would lower `count`, so the rules refuse it and the newer message stays unread. *(Added after the review.)*
   - Neither change stamps `updatedAt`.
 - **Sending:** one transaction with a 15-second limit, like every other order change. It re-reads the order, then:
   - If the chat has closed, nothing is written and the message shows "Not sent: this chat has closed."
@@ -80,13 +80,16 @@ A chat on each order between the customer and the store. It lets them sort out t
   - Otherwise it writes the message and the counts.
 - **Reading:**
   - The chat screen streams the newest 200 messages, oldest at the top.
-  - While the chat is on screen and your unread count is above 0, it's set back to 0.
+  - While the chat is on screen and your unread count is above 0, it's set back to 0. "On screen" means someone can see it: not while the app is in the background, or the website's tab is hidden; the mark goes when they come back. *(Added after the review.)*
+  - A message from the other side is read aloud to screen readers as it arrives ("Drip & Co: Almost ready"); the website's list does this as a polite live region. *(Added after the review.)*
+- **A message that can't go out once the chat has closed** shows "Not sent: this chat has closed." with no retry, also when it had already shown "Not sent. Tap to try again." or the close raced the send. *(Added after the review.)*
+- **The website's order panel** redraws only the chat when nothing but the chat's counts changed. *(Added after the review.)*
 - **The store screen's Orders tab badge** counts orders with a receipt waiting **or** unread messages, so a ring heard from the Menu tab has a visible reason.
 - **A finished order** shows a **See chat** button when it had messages (`chat.count > 0`). An open order always shows the chat button.
 - **Closed-chat line:**
   - "This chat closed when the order was picked up."
   - "This chat closed when the order was declined."
-- **Index:** `messages` (collection scope): `createdAt` ↑.
+- **Index:** `messages` (collection scope): `createdAt` ↓ (newest first, for the newest-200 query).
 
 ## Left to the builder
 
