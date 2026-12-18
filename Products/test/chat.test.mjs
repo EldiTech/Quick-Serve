@@ -90,3 +90,9 @@ test('when the chat closes, Not sent messages say it has closed', () => {
   c.closePending(pending);
   assert.deepEqual(pending.map((m) => m.state), ['closed', 'sending', 'sent']);
 });
+
+test('a read mark waits while the page is out of sight', () => {
+  const o = orderOf('o1', { status: 'ready', chat: { count: 2, storeUnread: 1 } });
+  assert.equal(c.readMarkDue(o, null, false), false);
+  assert.equal(c.readMarkDue(o, null, true), true);
+});

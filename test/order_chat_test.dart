@@ -281,6 +281,35 @@ void main() {
     expect(orders.markReadCalls, 1);
   });
 
+  testWidgets('with the app in the background a new message stays unread '
+      'until the app is back', (tester) async {
+    final orders = await _openChat(tester);
+    // Through each step, as a phone goes.
+    void goTo(List<AppLifecycleState> steps) {
+      for (final step in steps) {
+        tester.binding.handleAppLifecycleStateChanged(step);
+      }
+    }
+
+    const away = [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ];
+    const back = [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ];
+    goTo(away);
+    orders.otherSideSends('o1', ChatSide.store, 'Almost ready');
+    await tester.pump();
+    expect(_o1(orders).customerUnread, 1);
+    goTo(back);
+    await tester.pumpAndSettle();
+    expect(_o1(orders).customerUnread, 0);
+  });
+
   testWidgets('a failing read mark is tried once per new message', (
     tester,
   ) async {

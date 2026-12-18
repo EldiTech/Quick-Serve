@@ -56,6 +56,15 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
 
   final _text = TextEditingController();
 
+  /// Marks wait while the app is in the background, and go when it's back.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _markIfDue);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -70,6 +79,7 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
   void dispose() {
     unawaited(_orderListener?.cancel());
     unawaited(_messageListener?.cancel());
+    _lifecycle.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -113,6 +123,16 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
         }
       }
     });
+    _markIfDue();
+  }
+
+  /// Marks the chat read if it has unread messages not marked yet, and the
+  /// app is on screen (someone can see them).
+  void _markIfDue() {
+    final order = _order;
+    final state = WidgetsBinding.instance.lifecycleState;
+    final inView = state == null || state == AppLifecycleState.resumed;
+    if (order == null || !inView) return;
     if (unreadFor(order, widget.side) > 0 && order.chatCount != _markedCount) {
       _markedCount = order.chatCount;
       unawaited(

@@ -185,7 +185,7 @@ export function mountChat(ctx, orderId, io = firestoreChat(ctx.db, orderId)) {
   }
 
   function markRead() {
-    if (!order || !readMarkDue(order, marked)) return;
+    if (!order || !readMarkDue(order, marked, document.visibilityState !== 'hidden')) return;
     marked = order.chatCount;
     Promise.resolve(io.markRead(order.chatCount)).catch((err) => console.error('Chat not marked read', err));
   }
@@ -253,6 +253,9 @@ export function mountChat(ctx, orderId, io = firestoreChat(ctx.db, orderId)) {
     }
   }
 
+  // Back in sight (another tab was showing): mark what came in meanwhile.
+  document.addEventListener('visibilitychange', markRead);
+
   return {
     el,
     update(next) {
@@ -268,6 +271,7 @@ export function mountChat(ctx, orderId, io = firestoreChat(ctx.db, orderId)) {
     },
     stop() {
       stopped = true;
+      document.removeEventListener('visibilitychange', markRead);
       stopListening?.();
     },
   };

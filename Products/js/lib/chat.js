@@ -111,8 +111,10 @@ export function closePending(pending) {
 }
 
 /**
- * The store should mark the chat read: it has unread messages, and this
- * message count hasn't been marked yet (`lastMarked`). One mark per new
+ * The store should mark the chat read: the page is in sight (`visible`; not
+ * a background tab), it has unread messages, and this message count hasn't
+ * been marked yet (`lastMarked`). One mark per new
  * message, even when a mark doesn't take, so marks never loop.
  */
-export const readMarkDue = (order, lastMarked) => order.storeUnread > 0 && order.chatCount !== lastMarked;
+export const readMarkDue = (order, lastMarked, visible = true) =>
+  visible && order.storeUnread > 0 && order.chatCount !== lastMarked;
