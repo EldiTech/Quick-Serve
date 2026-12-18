@@ -9,7 +9,8 @@ import {
 import { orderOf, chatOpen, pickupShort } from '../lib/orders.js';
 import {
   CHAT_CLOSED, CHAT_EMPTY, CHAT_LOAD_ERROR, CHAT_LOADING, CHAT_NOT_SENT, SENDING, STORE_QUICK_REPLIES,
-  chatBump, chatCounter, chatPartner, chatReadChange, chatText, closedChatLine, messageOf, readMarkDue, withPending,
+  chatBump, chatCounter, chatPartner, chatReadChange, chatText, closedChatLine, closePending, failedState, messageOf,
+  readMarkDue, withPending,
 } from '../lib/chat.js';
 import { h, show, icon } from '../lib/dom.js';
 import { withDeadline } from '../lib/deadline.js';
@@ -179,7 +180,7 @@ export function mountChat(ctx, orderId, io = firestoreChat(ctx.db, orderId)) {
     };
     io.send({ id: message.id, uid: ctx.user?.uid ?? '', text: message.text }, late).then(
       () => { message.state = 'sent'; },
-      (err) => { message.state = err.message === CHAT_CLOSED ? 'closed' : 'failed'; },
+      (err) => { message.state = failedState(err, order !== null && chatOpen(order)); },
     ).finally(() => { if (!stopped) draw(); });
   }
 
@@ -261,6 +262,7 @@ export function mountChat(ctx, orderId, io = firestoreChat(ctx.db, orderId)) {
       show(compose, open);
       closedLine.textContent = closedChatLine(next.status);
       show(closedLine, !open);
+      if (!open) closePending(pending);
       markRead();
       draw();
     },

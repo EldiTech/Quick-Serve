@@ -98,6 +98,19 @@ export function withPending(saved, pending) {
 }
 
 /**
+ * What a message whose send failed with `err` shows: 'closed' ("Not sent:
+ * this chat has closed.", no retry) when the chat said so or is now closed
+ * (`open` false: refused because it closed while the message was on its
+ * way), else 'failed' ("Not sent. Tap to try again.").
+ */
+export const failedState = (err, open) => (err?.message === CHAT_CLOSED || !open ? 'closed' : 'failed');
+
+/** The chat has closed: messages that didn't go out can't be tried again. */
+export function closePending(pending) {
+  for (const m of pending) if (m.state === 'failed') m.state = 'closed';
+}
+
+/**
  * The store should mark the chat read: it has unread messages, and this
  * message count hasn't been marked yet (`lastMarked`). One mark per new
  * message, even when a mark doesn't take, so marks never loop.

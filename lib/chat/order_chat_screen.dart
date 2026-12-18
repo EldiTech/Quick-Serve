@@ -104,7 +104,15 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
       _heardError('no such order');
       return;
     }
-    setState(() => _order = order);
+    setState(() {
+      _order = order;
+      // A closed chat can't take what didn't go out: no "Tap to try again".
+      if (!order.chatOpen) {
+        for (final d in _drafts) {
+          if (d.state == _SendState.notSent) d.state = _SendState.closed;
+        }
+      }
+    });
     if (unreadFor(order, widget.side) > 0 && order.chatCount != _markedCount) {
       _markedCount = order.chatCount;
       unawaited(
@@ -159,6 +167,11 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
     } catch (e) {
       debugPrint('Chat message ${draft.id} failed: $e');
       result = _SendState.notSent;
+    }
+    // Refused because the chat closed while it was on its way (the rules
+    // answer "not allowed" then, not "closed").
+    if (result == _SendState.notSent && _order?.chatOpen == false) {
+      result = _SendState.closed;
     }
     if (mounted) setState(() => draft.state = result);
   }

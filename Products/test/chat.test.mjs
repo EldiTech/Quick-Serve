@@ -77,3 +77,16 @@ test('the counter shows near the limit, and says when the text is over it', () =
   assert.deepEqual(c.chatCounter('a'.repeat(451)), { label: '451/500', over: false });
   assert.deepEqual(c.chatCounter(` ${'a'.repeat(501)} `), { label: '501/500', over: true });
 });
+
+test('a send that fails says the chat has closed when it has, with no retry', () => {
+  assert.equal(c.failedState(new Error(c.CHAT_CLOSED), true), 'closed');
+  assert.equal(c.failedState(new Error(c.CHAT_NOT_SENT), true), 'failed');
+  // Refused because the chat closed while it was on its way.
+  assert.equal(c.failedState(new Error(c.CHAT_NOT_SENT), false), 'closed');
+});
+
+test('when the chat closes, Not sent messages say it has closed', () => {
+  const pending = [{ id: 'm1', state: 'failed' }, { id: 'm2', state: 'sending' }, { id: 'm3', state: 'sent' }];
+  c.closePending(pending);
+  assert.deepEqual(pending.map((m) => m.state), ['closed', 'sending', 'sent']);
+});

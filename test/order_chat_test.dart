@@ -206,6 +206,38 @@ void main() {
     expect(orders.messages['o1'], isNull);
   });
 
+  testWidgets('a Not sent message says the chat has closed once it closes', (
+    tester,
+  ) async {
+    final orders = await _openChat(tester);
+    orders.failSends = 1;
+    await _write(tester, 'Hi');
+    expect(find.text('Not sent. Tap to try again.'), findsOneWidget);
+    orders.storeSets('o1', {'status': 'pickedUp'});
+    await tester.pumpAndSettle();
+    expect(find.text('Not sent. Tap to try again.'), findsNothing);
+    expect(find.text('Not sent: this chat has closed.'), findsOneWidget);
+    await tester.tap(find.text('Not sent: this chat has closed.'));
+    await tester.pumpAndSettle();
+    expect(orders.sentIds, hasLength(1));
+  });
+
+  testWidgets('a send that fails after the chat closed says it has closed', (
+    tester,
+  ) async {
+    final orders = await _openChat(tester);
+    final hold = orders.sendHold = Completer<void>();
+    orders.failSends = 1; // refused, as the rules refuse a send after pickup
+    await _write(tester, 'Hi');
+    expect(find.text('Sending…'), findsOneWidget);
+    orders.storeSets('o1', {'status': 'pickedUp'});
+    await tester.pump();
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Not sent. Tap to try again.'), findsNothing);
+    expect(find.text('Not sent: this chat has closed.'), findsOneWidget);
+  });
+
   testWidgets(
     'the chat closes when the order is picked up; the messages stay',
     (tester) async {
