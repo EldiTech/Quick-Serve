@@ -81,16 +81,24 @@ void main() {
 
   test("a message moves the count and the other side's unread by one", () {
     final o = _o('ready', {'count': 2, 'customerUnread': 1, 'storeUnread': 0});
-    expect(chatBump(o, ChatSide.customer), {
+    expect(chatBump(o, ChatSide.customer, 'm3'), {
       'chat.count': 3,
       'chat.storeUnread': 1,
+      'chat.last': 'm3',
     });
-    expect(chatBump(o, ChatSide.store), {
+    expect(chatBump(o, ChatSide.store, 'm3'), {
       'chat.count': 3,
       'chat.customerUnread': 2,
+      'chat.last': 'm3',
     });
-    expect(chatReadChange(ChatSide.customer), {'chat.customerUnread': 0});
-    expect(chatReadChange(ChatSide.store), {'chat.storeUnread': 0});
+    expect(chatReadChange(ChatSide.customer, 4), {
+      'chat.customerUnread': 0,
+      'chat.count': 4,
+    });
+    expect(chatReadChange(ChatSide.store, 4), {
+      'chat.storeUnread': 0,
+      'chat.count': 4,
+    });
     expect(unreadFor(o, ChatSide.customer), 1);
     expect(unreadFor(o, ChatSide.store), 0);
   });

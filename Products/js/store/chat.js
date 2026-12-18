@@ -38,7 +38,7 @@ export async function sendChat(db, orderId, { id, uid, text }, onLate) {
       const order = snap.exists() ? orderOf(snap.id, snap.data()) : null;
       if (!order || !chatOpen(order)) return true;
       tx.set(messageRef, { from: 'store', uid, text, createdAt: serverTimestamp() });
-      tx.update(orderRef, chatBump(order, 'store'));
+      tx.update(orderRef, chatBump(order, 'store', id));
       return false;
     }), TIMEOUT_MS, onLate);
   } catch (err) {
@@ -58,7 +58,7 @@ function firestoreChat(db, orderId) {
       failed,
     ),
     send: (message, onLate) => sendChat(db, orderId, message, onLate),
-    markRead: () => updateDoc(doc(db, 'orders', orderId), chatReadChange('store')),
+    markRead: (seenCount) => updateDoc(doc(db, 'orders', orderId), chatReadChange('store', seenCount)),
   };
 }
 
@@ -186,7 +186,7 @@ export function mountChat(ctx, orderId, io = firestoreChat(ctx.db, orderId)) {
   function markRead() {
     if (!order || !readMarkDue(order, marked)) return;
     marked = order.chatCount;
-    Promise.resolve(io.markRead()).catch((err) => console.error('Chat not marked read', err));
+    Promise.resolve(io.markRead(order.chatCount)).catch((err) => console.error('Chat not marked read', err));
   }
 
   // ---------------------------------------------------------------- drawing

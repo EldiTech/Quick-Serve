@@ -107,10 +107,12 @@ abstract interface class OrderRepository {
     required String text,
   });
 
-  /// [side] has read the order's chat: its unread count goes back to 0.
-  /// Never throws; a failure is only logged (the count stays until the next
-  /// message is read).
-  Future<void> markChatRead(String orderId, ChatSide side);
+  /// [side] has read the order's chat, having seen [seenCount] messages: its
+  /// unread count goes back to 0, unless more messages have come in by the
+  /// time the mark arrives (then it is refused and they stay unread). Never
+  /// throws; a failure is only logged (the count stays until the next message
+  /// is read).
+  Future<void> markChatRead(String orderId, ChatSide side, int seenCount);
 }
 
 /// Orders in the Firestore `orders` collection.
@@ -358,7 +360,7 @@ class FirestoreOrderRepository implements OrderRepository {
               'text': text,
               'createdAt': FieldValue.serverTimestamp(),
             });
-            tx.update(order, chatBump(record, from));
+            tx.update(order, chatBump(record, from, id));
             return true;
           })
           .timeout(timeout);
@@ -373,12 +375,20 @@ class FirestoreOrderRepository implements OrderRepository {
     if (!sent) throw const OrderException(chatClosedMessage);
   }
 
-  /// A plain update, not a transaction: offline it waits and goes later,
-  /// which is fine for a read mark (nothing on screen claims it's done).
+  /// A plain update, not a transaction: offline it waits and goes later.
+  /// It carries the count it saw, so if a newer message got in first the
+  /// rules refuse it and that message stays unread.
   @override
-  Future<void> markChatRead(String orderId, ChatSide side) async {
+  Future<void> markChatRead(
+    String orderId,
+    ChatSide side,
+    int seenCount,
+  ) async {
     try {
-      await _orders.doc(orderId).update(chatReadChange(side)).timeout(timeout);
+      await _orders
+          .doc(orderId)
+          .update(chatReadChange(side, seenCount))
+          .timeout(timeout);
     } on Object catch (e) {
       debugPrint('Chat not marked read: $e');
     }
@@ -445,7 +455,11 @@ class UnavailableOrderRepository implements OrderRepository {
   }) async => throw const OrderException(chatNotSentMessage);
 
   @override
-  Future<void> markChatRead(String orderId, ChatSide side) async {}
+  Future<void> markChatRead(
+    String orderId,
+    ChatSide side,
+    int seenCount,
+  ) async {}
 }
 
 /// Hands an [OrderRepository] down the tree; without one above it,

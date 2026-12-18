@@ -320,7 +320,8 @@ void main() {
         expect(device.rings, 1);
         expect(find.text('1 new message'), findsOneWidget);
 
-        await orders.markChatRead('o1', ChatSide.store);
+        final seen = OrderRecord.fromMap('o1', orders.placed['o1']!).chatCount;
+        await orders.markChatRead('o1', ChatSide.store, seen);
         await tester.pumpAndSettle();
         expect(device.rings, 1);
         expect(find.text('1 new message'), findsNothing);

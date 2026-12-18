@@ -66,18 +66,26 @@ export function chatPartner(order) {
 }
 
 /**
- * What a message from `from` changes on the order, as field paths: one more
- * message, and one more unread for the other side. Written in the same
- * transaction as the message (the rules require it).
+ * What message `id` from `from` changes on the order, as field paths: one
+ * more message, one more unread for the other side, and `id` as the last
+ * message. Written in the same transaction as the message: the rules check
+ * that every count matches the one message it names.
  */
-export function chatBump(order, from) {
+export function chatBump(order, from, id) {
   return from === 'store'
-    ? { 'chat.count': order.chatCount + 1, 'chat.customerUnread': order.customerUnread + 1 }
-    : { 'chat.count': order.chatCount + 1, 'chat.storeUnread': order.storeUnread + 1 };
+    ? { 'chat.count': order.chatCount + 1, 'chat.customerUnread': order.customerUnread + 1, 'chat.last': id }
+    : { 'chat.count': order.chatCount + 1, 'chat.storeUnread': order.storeUnread + 1, 'chat.last': id };
 }
 
-/** `side` has read the chat: its unread count goes back to 0. */
-export const chatReadChange = (side) => (side === 'store' ? { 'chat.storeUnread': 0 } : { 'chat.customerUnread': 0 });
+/**
+ * `side` has read the chat, having seen `seenCount` messages: its unread
+ * count goes back to 0. The count goes with it, unchanged, so a mark that
+ * lands after a newer message (sent offline, say) would lower it and is
+ * refused, leaving the newer message unread.
+ */
+export const chatReadChange = (side, seenCount) => (side === 'store'
+  ? { 'chat.storeUnread': 0, 'chat.count': seenCount }
+  : { 'chat.customerUnread': 0, 'chat.count': seenCount });
 
 /**
  * The saved messages, then each one written here ({id, text, state}) that

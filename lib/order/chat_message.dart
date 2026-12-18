@@ -113,19 +113,27 @@ String chatPartner(OrderRecord order, ChatSide side) {
 String chatButtonLabel(OrderRecord order, ChatSide side) =>
     order.chatOpen ? 'Chat with ${chatPartner(order, side)}' : 'See chat';
 
-/// What a message from [from] changes on the order, as field paths: one more
-/// message, and one more unread for the other side. Written in the same
-/// transaction as the message (the rules require it).
-Map<String, Object> chatBump(OrderRecord order, ChatSide from) => {
+/// What message [id] from [from] changes on the order, as field paths: one
+/// more message, one more unread for the other side, and [id] as the last
+/// message. Written in the same transaction as the message: the rules check
+/// that every count matches the one message it names.
+Map<String, Object> chatBump(OrderRecord order, ChatSide from, String id) => {
   'chat.count': order.chatCount + 1,
   ...switch (from) {
     ChatSide.customer => {'chat.storeUnread': order.storeUnread + 1},
     ChatSide.store => {'chat.customerUnread': order.customerUnread + 1},
   },
+  'chat.last': id,
 };
 
-/// [side] has read the chat: its unread count goes back to 0.
-Map<String, Object> chatReadChange(ChatSide side) => switch (side) {
-  ChatSide.customer => {'chat.customerUnread': 0},
-  ChatSide.store => {'chat.storeUnread': 0},
+/// [side] has read the chat, having seen [seenCount] messages: its unread
+/// count goes back to 0. The count goes with it, unchanged, so a mark that
+/// lands after a newer message (sent offline, say) would lower it and is
+/// refused, leaving the newer message unread.
+Map<String, Object> chatReadChange(ChatSide side, int seenCount) => {
+  switch (side) {
+    ChatSide.customer => 'chat.customerUnread',
+    ChatSide.store => 'chat.storeUnread',
+  }: 0,
+  'chat.count': seenCount,
 };

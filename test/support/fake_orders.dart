@@ -275,7 +275,11 @@ class FakeOrderRepository implements OrderRepository {
   void _saveMessage(String orderId, ChatMessage message, {bool quiet = false}) {
     final record = OrderRecord.fromMap(orderId, placed[orderId]!);
     (messages[orderId] ??= []).add(message);
-    _applyChat(orderId, chatBump(record, message.from), quiet: quiet);
+    _applyChat(
+      orderId,
+      chatBump(record, message.from, message.id),
+      quiet: quiet,
+    );
   }
 
   /// Merges chat changes (field paths such as 'chat.count') into the order,
@@ -298,9 +302,17 @@ class FakeOrderRepository implements OrderRepository {
   }
 
   @override
-  Future<void> markChatRead(String orderId, ChatSide side) async {
+  Future<void> markChatRead(
+    String orderId,
+    ChatSide side,
+    int seenCount,
+  ) async {
     markReadCalls++;
     if (failMarkRead || !placed.containsKey(orderId)) return;
-    _applyChat(orderId, chatReadChange(side));
+    // As the rules: a mark that saw fewer messages than there are is refused.
+    if (OrderRecord.fromMap(orderId, placed[orderId]!).chatCount != seenCount) {
+      return;
+    }
+    _applyChat(orderId, chatReadChange(side, seenCount));
   }
 }

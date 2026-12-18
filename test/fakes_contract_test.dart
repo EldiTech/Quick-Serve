@@ -234,7 +234,7 @@ void main() {
         (1, 1, 0),
       );
       orders.otherSideSends('o1', ChatSide.store, 'Almost ready');
-      await orders.markChatRead('o1', ChatSide.customer);
+      await orders.markChatRead('o1', ChatSide.customer, 2);
       expect(
         (o1().chatCount, o1().customerUnread, o1().storeUnread),
         (2, 0, 1),
@@ -244,6 +244,30 @@ void main() {
         [for (final m in await orders.watchMessages('o1').first) m.text],
         ['On my way', 'Almost ready'],
       );
+    });
+
+    test(
+      'a read mark that saw fewer messages than there are changes nothing',
+      () async {
+        orders.otherSideSends('o1', ChatSide.store, 'Almost ready');
+        orders.otherSideSends('o1', ChatSide.store, 'One item is sold out');
+        await orders.markChatRead('o1', ChatSide.customer, 1);
+        expect((o1().chatCount, o1().customerUnread), (2, 2));
+        await orders.markChatRead('o1', ChatSide.customer, 2);
+        expect((o1().chatCount, o1().customerUnread), (2, 0));
+      },
+    );
+
+    test('a message names itself as the order\'s last', () async {
+      final id = orders.newMessageId('o1');
+      await orders.sendMessage(
+        'o1',
+        from: ChatSide.customer,
+        uid: 'user1abc',
+        id: id,
+        text: 'On my way',
+      );
+      expect((orders.placed['o1']!['chat'] as Map)['last'], id);
     });
 
     test('a retry of a saved message writes nothing', () async {

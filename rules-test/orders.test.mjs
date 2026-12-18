@@ -517,8 +517,9 @@ test('part-1 order (no payment field): customer can send proof', async () => {
 // Open while the order is confirmed, preparing or ready. Each message moves
 // the order's chat counts in the same write; reading sets your own to 0.
 
-/** One message from [uid] as [from], moving the counts it must move. */
-function sendChat(uid, orderId, id, from, text, { count = 0, unread = 0, extra = {} } = {}) {
+/** One message from [uid] as [from], moving the counts it must move and
+ *  naming itself as the order's last message ([last]; null leaves it out). */
+function sendChat(uid, orderId, id, from, text, { count = 0, unread = 0, extra = {}, last = id } = {}) {
   const db = as(uid);
   const batch = writeBatch(db);
   batch.set(doc(db, 'orders', orderId, 'messages', id),
@@ -526,6 +527,7 @@ function sendChat(uid, orderId, id, from, text, { count = 0, unread = 0, extra =
   batch.update(doc(db, 'orders', orderId), {
     'chat.count': count + 1,
     [from === 'customer' ? 'chat.storeUnread' : 'chat.customerUnread']: unread + 1,
+    ...(last === null ? {} : { 'chat.last': last }),
   });
   return batch.commit();
 }
@@ -571,6 +573,28 @@ test('chat: a message must move the counts by one, in the same write', async () 
   await assertFails(sendChat('alice', 'o1', 'm1', 'customer', 'Hi', { count: 1 })); // count 0 → 2
 });
 
+test('chat: the counts move only with the one message they name', async () => {
+  await seedOrder('o1', paidAt('ready'));
+  const db = as('alice');
+  const message = { from: 'customer', uid: 'alice', text: 'Hi', createdAt: serverTimestamp() };
+  // Counts moved with no message.
+  await assertFails(updateDoc(doc(db, 'orders/o1'),
+    { 'chat.count': 1, 'chat.storeUnread': 1, 'chat.last': 'm1' }));
+  // A message the order doesn't name, or names nothing.
+  await assertFails(sendChat('alice', 'o1', 'm1', 'customer', 'Hi', { last: 'm9' }));
+  await assertFails(sendChat('alice', 'o1', 'm1', 'customer', 'Hi', { last: null }));
+  await assertSucceeds(sendChat('alice', 'o1', 'm1', 'customer', 'Hi'));
+  // Counts moved again, naming a message that is already there.
+  await assertFails(updateDoc(doc(db, 'orders/o1'),
+    { 'chat.count': 2, 'chat.storeUnread': 2, 'chat.last': 'm1' }));
+  // Two messages, counted once.
+  const two = writeBatch(db);
+  two.set(doc(db, 'orders/o1/messages/m2'), message);
+  two.set(doc(db, 'orders/o1/messages/m3'), message);
+  two.update(doc(db, 'orders/o1'), { 'chat.count': 2, 'chat.storeUnread': 2, 'chat.last': 'm3' });
+  await assertFails(two.commit());
+});
+
 test('chat: text 1-500 characters; 250 emoji (500 UTF-16 units) accepted; nothing extra', async () => {
   await seedOrder('o1', paidAt('ready'));
   await assertFails(sendChat('alice', 'o1', 'm1', 'customer', ''));
@@ -613,6 +637,14 @@ test('chat: read marks set your own count to 0 in any status; never the other si
   await assertSucceeds(updateDoc(doc(as('owner'), 'orders/o1'), { 'chat.storeUnread': 0 }));
 });
 
+test('chat: a read mark that saw an older message count is refused', async () => {
+  await seedOrder('o1', paidAt('ready', { chat: { count: 3, customerUnread: 1, storeUnread: 1 } }));
+  await assertFails(updateDoc(doc(as('alice'), 'orders/o1'), { 'chat.customerUnread': 0, 'chat.count': 2 }));
+  await assertFails(updateDoc(doc(as('owner'), 'orders/o1'), { 'chat.storeUnread': 0, 'chat.count': 2 }));
+  await assertSucceeds(updateDoc(doc(as('alice'), 'orders/o1'), { 'chat.customerUnread': 0, 'chat.count': 3 }));
+  await assertSucceeds(updateDoc(doc(as('owner'), 'orders/o1'), { 'chat.storeUnread': 0, 'chat.count': 3 }));
+});
+
 test("chat changes can't stamp updatedAt or touch anything else", async () => {
   await seedOrder('o1', paidAt('ready', { chat: { count: 1, customerUnread: 1, storeUnread: 0 } }));
   await assertFails(updateDoc(doc(as('alice'), 'orders/o1'),
@@ -639,7 +671,7 @@ function sendLikeTheApps(uid, orderId, id, from, text) {
     const order = orderOf(snap.id, snap.data());
     if (!chatOpen(order)) return 'closed';
     tx.set(messageRef, { from, uid, text, createdAt: serverTimestamp() });
-    tx.update(orderRef, chatBump(order, from));
+    tx.update(orderRef, chatBump(order, from, id));
     return 'sent';
   });
 }
@@ -654,7 +686,7 @@ test('chat: sent as the apps send it; a retry of the same message and a closed c
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
     assert.deepEqual((await getDoc(doc(db, 'orders/o1'))).data().chat,
-      { count: 2, customerUnread: 1, storeUnread: 1 });
+      { count: 2, customerUnread: 1, storeUnread: 1, last: 'm2' });
     assert.equal((await getDocs(collection(db, 'orders/o1/messages'))).size, 2);
     assert.equal((await getDocs(collection(db, 'orders/o2/messages'))).size, 0);
   });

@@ -372,7 +372,8 @@ service cloud.firestore {
     // ---- Chat ----
     // Open while the store has taken the order on and the customer hasn't
     // collected it. Messages live in orders/{id}/messages; the order carries
-    // chat: {count, customerUnread, storeUnread}. Chat writes are never
+    // chat: {count, customerUnread, storeUnread, last}, last being the id of
+    // the newest message, so each count matches one message. Chat writes are never
     // stamped, so they can't move "Done today" or Home's declined card.
     function chatOpen(status) {
       return status in ['confirmed', 'preparing', 'ready'];
@@ -386,22 +387,35 @@ service cloud.firestore {
       return after.get(key, 0) == before.get(key, 0) + 1;
     }
 
-    // A message moves count and the other side's unread by one (while open);
-    // a read mark sets your own unread to 0 (any time).
-    function chatCounts() {
+    // A message moves count and the other side's unread by one and names
+    // itself as last, written in the same request (while open). Last can't
+    // name a message that is already there.
+    function countsMessage(orderId, before, after, unread) {
+      return chatOpen(resource.data.status)
+        && bumped(before, after, 'count') && bumped(before, after, unread)
+        && after.get('last', null) is string
+        && !exists(/databases/$(database)/documents/orders/$(orderId)/messages/$(after.last))
+        && existsAfter(/databases/$(database)/documents/orders/$(orderId)/messages/$(after.last));
+    }
+
+    // A message moves the counts (see countsMessage); a read mark sets your
+    // own unread to 0 (any time). A read mark may also write count as the
+    // screen saw it: once a newer message is in, that would lower count, so a
+    // late mark is refused instead of hiding the newer message.
+    function chatCounts(orderId) {
       let before = chatOf(resource.data);
       let after = chatOf(request.resource.data);
       let keys = after.diff(before).affectedKeys();
       return changedKeys().hasOnly(['chat'])
-        && after.keys().hasOnly(['count', 'customerUnread', 'storeUnread'])
+        && after.keys().hasOnly(['count', 'customerUnread', 'storeUnread', 'last'])
         && ((isCustomer()
               && ((keys.hasOnly(['customerUnread']) && after.customerUnread == 0)
-                  || (keys.hasOnly(['count', 'storeUnread']) && chatOpen(resource.data.status)
-                      && bumped(before, after, 'count') && bumped(before, after, 'storeUnread'))))
+                  || (keys.hasOnly(['count', 'storeUnread', 'last'])
+                      && countsMessage(orderId, before, after, 'storeUnread'))))
             || (isStore()
               && ((keys.hasOnly(['storeUnread']) && after.storeUnread == 0)
-                  || (keys.hasOnly(['count', 'customerUnread']) && chatOpen(resource.data.status)
-                      && bumped(before, after, 'count') && bumped(before, after, 'customerUnread')))));
+                  || (keys.hasOnly(['count', 'customerUnread', 'last'])
+                      && countsMessage(orderId, before, after, 'customerUnread')))));
     }
 
     match /orders/{orderId} {
@@ -419,7 +433,7 @@ service cloud.firestore {
         && validOrder(request.resource.data);
       allow update: if sendsProof(orderId) || cancels() || confirmsPayment() || rejectsPayment()
         || storeMoves('confirmed', 'preparing') || storeMoves('preparing', 'ready')
-        || storeMoves('ready', 'pickedUp') || declines() || chatCounts();
+        || storeMoves('ready', 'pickedUp') || declines() || chatCounts(orderId);
 
       // The customer's GCash receipt. Only files/receipt.
       match /files/{file} {
@@ -436,7 +450,8 @@ service cloud.firestore {
       }
 
       // The chat: written while open, by the customer as 'customer' or an
-      // owner as 'store', moving the order's counts in the same write. Read
+      // owner as 'store', moving the order's counts and naming itself as the
+      // order's last message in the same write. Read
       // by both for good. Never changed or deleted.
       match /messages/{messageId} {
         function order() {
@@ -457,6 +472,7 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 500
           && request.resource.data.createdAt == request.time
           && counted('count')
+          && chatOf(getAfter(/databases/$(database)/documents/orders/$(orderId)).data).get('last', '') == messageId
           && ((request.resource.data.from == 'customer'
                 && order().uid == request.auth.uid && counted('storeUnread'))
               || (request.resource.data.from == 'store'

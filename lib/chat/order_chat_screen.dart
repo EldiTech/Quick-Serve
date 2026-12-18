@@ -107,7 +107,9 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
     setState(() => _order = order);
     if (unreadFor(order, widget.side) > 0 && order.chatCount != _markedCount) {
       _markedCount = order.chatCount;
-      unawaited(_orders!.markChatRead(widget.orderId, widget.side));
+      unawaited(
+        _orders!.markChatRead(widget.orderId, widget.side, order.chatCount),
+      );
     }
   }
 

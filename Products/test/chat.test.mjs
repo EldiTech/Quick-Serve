@@ -43,12 +43,17 @@ test('the words', () => {
     ['Almost ready', 'Running a little late', 'One item is sold out. Is a swap okay?']);
 });
 
-test('a store message moves count and the customer\'s unread; a read mark zeroes the store\'s', () => {
+test('a message moves count and the other side\'s unread, and names itself as the last message', () => {
   const o = orderOf('o1', { status: 'ready', chat: { count: 2, customerUnread: 1 } });
-  assert.deepEqual(c.chatBump(o, 'store'), { 'chat.count': 3, 'chat.customerUnread': 2 });
-  assert.deepEqual(c.chatBump(o, 'customer'), { 'chat.count': 3, 'chat.storeUnread': 1 });
-  assert.deepEqual(c.chatReadChange('store'), { 'chat.storeUnread': 0 });
-  assert.deepEqual(c.chatReadChange('customer'), { 'chat.customerUnread': 0 });
+  assert.deepEqual(c.chatBump(o, 'store', 'm3'),
+    { 'chat.count': 3, 'chat.customerUnread': 2, 'chat.last': 'm3' });
+  assert.deepEqual(c.chatBump(o, 'customer', 'm3'),
+    { 'chat.count': 3, 'chat.storeUnread': 1, 'chat.last': 'm3' });
+});
+
+test('a read mark zeroes your own unread and carries the message count it saw', () => {
+  assert.deepEqual(c.chatReadChange('store', 4), { 'chat.storeUnread': 0, 'chat.count': 4 });
+  assert.deepEqual(c.chatReadChange('customer', 4), { 'chat.customerUnread': 0, 'chat.count': 4 });
 });
 
 test('pending messages show after the saved ones until saved', () => {
