@@ -178,3 +178,16 @@ test('needsLook: a receipt waiting or an unread chat', () => {
   })), false);
   assert.equal(o.needsLook(order('a')), false);
 });
+
+test('an order that changed only in its chat counts is the same for the panel', () => {
+  const paid = { status: 'ready', payment: { state: 'received', ref: '1234567890123' } };
+  const a = order('o1', { ...paid, chat: { count: 1, storeUnread: 1, last: 'm1' } });
+  assert.equal(o.sameButChat(a, order('o1', { ...paid, chat: { count: 2, customerUnread: 1, last: 'm2' } })), true);
+  assert.equal(o.sameButChat(a, order('o1', { ...paid, status: 'pickedUp' })), false);
+  assert.equal(o.sameButChat(a, order('o1', { ...paid, payment: { state: 'received', ref: '999' } })), false);
+  assert.equal(o.sameButChat(a, order('o1', {
+    ...paid, items: [{ name: 'Latte', qty: 3, unitPrice: 120, lineTotal: 360 }],
+  })), false);
+  assert.equal(o.sameButChat(a, order('o1', { ...paid, pickup: { asap: false, at: at('2026-12-14T07:00:00Z') } })), false);
+  assert.equal(o.sameButChat(null, a), false);
+});

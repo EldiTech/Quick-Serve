@@ -104,6 +104,35 @@ export const chatOpen = (order) => CHAT_OPEN.includes(order.status);
 /** The chat can be opened: it's open, or it has closed with messages in it. */
 export const hasChat = (order) => chatOpen(order) || order.chatCount > 0;
 
+/** Plain values, lists, maps and dates, compared by what they hold. */
+function same(a, b) {
+  if (a === b) return true;
+  if (a instanceof Date || b instanceof Date) {
+    return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i]));
+  }
+  if (isMap(a) && isMap(b)) {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((k) => same(a[k], b[k]));
+  }
+  return false;
+}
+
+const CHAT_COUNTS = ['chatCount', 'customerUnread', 'storeUnread'];
+
+/**
+ * Two readings of an order (orderOf) that differ at most in the chat's
+ * counts: a message, or its read mark. The order panel then leaves all but
+ * the chat as drawn.
+ */
+export function sameButChat(a, b) {
+  if (!a || !b) return false;
+  const rest = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !CHAT_COUNTS.includes(k)));
+  return same(rest(a), rest(b));
+}
+
 /** A receipt the store hasn't checked yet. */
 export const receiptWaiting = (o) => o.status === 'sent' && o.payment === 'checking';
 /** The store should look at it: a receipt waiting, or messages it hasn't read. */

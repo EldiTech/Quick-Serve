@@ -8,7 +8,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js';
 import {
   orderOf, nextStep, storeChip, clipReason, stillAsSeen, itemLine, pickupLong, pesos, receiptKey,
-  rejectPaymentChange, declineChange, hasChat, DECLINE_REASONS, MAX_REASON,
+  rejectPaymentChange, declineChange, hasChat, sameButChat, DECLINE_REASONS, MAX_REASON,
   NOT_SAVED, ORDER_CHANGED, REASON_ERROR,
 } from '../lib/orders.js';
 import { formatPhone } from '../lib/owner-settings.js';
@@ -71,8 +71,8 @@ export function openOrder(orderId, ctx) {
   const code = h('span');
   const title = h('h2', { class: 'modal__title', id: 'order-title' }, 'Order ', code);
   const body = h('div', { class: 'modal__body order-panel__body' });
-  // Every change to the order redraws `top` and `rest`; the chat between
-  // them is drawn once and kept, so a half-typed reply, its focus and the
+  // Every change to the order but its chat counts redraws `top` and
+  // `rest`; the chat between them is drawn once and kept, so a half-typed reply, its focus and the
   // messages' scroll survive (each message changes the order's counts).
   const top = h('div', { class: 'order-panel__part' });
   const chatSlot = h('div', { class: 'order-panel__part' });
@@ -90,8 +90,14 @@ export function openOrder(orderId, ctx) {
   dialog.addEventListener('close', () => close());
 
   const stop = onSnapshot(doc(db, 'orders', orderId), (snap) => {
-    order = snap.exists() ? orderOf(snap.id, snap.data()) : null;
+    const next = snap.exists() ? orderOf(snap.id, snap.data()) : null;
+    // Only the chat's counts moved (a message, or its read mark): the chat
+    // takes them and the rest stays as drawn, so a click or the focus on a
+    // button there isn't lost.
+    const onlyChat = chat !== null && top.parentNode === body && sameButChat(order, next);
+    order = next;
     if (!order) { problem("This order isn't there any more."); return; }
+    if (onlyChat) { chat.update(order); return; }
     render();
   }, (err) => {
     console.error('Order failed to load', err);
