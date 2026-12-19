@@ -30,6 +30,9 @@ class FakePushService implements PushService {
   /// How many times [unregister] was called.
   var unregisters = 0;
 
+  /// How many times [resume] was called.
+  var resumes = 0;
+
   /// How many times [openSettings] was called.
   var settingsOpened = 0;
 
@@ -74,6 +77,9 @@ class FakePushService implements PushService {
 
   @override
   Future<void> openSettings() async => settingsOpened++;
+
+  @override
+  Future<void> resume() async => resumes++;
 
   @override
   Future<void> unregister() async {

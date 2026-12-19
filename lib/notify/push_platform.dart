@@ -46,6 +46,11 @@ abstract interface class PushPlatform {
   /// This phone's current registration token.
   Future<String?> token();
 
+  /// Drops this phone's token, so the notifications for the account that
+  /// just signed out stop here even if the server could not be told. Firebase
+  /// issues a new one afterwards.
+  Future<void> deleteToken();
+
   /// New tokens, when Firebase rotates it.
   Stream<String> get onTokenRefresh;
 
@@ -145,6 +150,10 @@ class FirebasePushPlatform implements PushPlatform {
   @override
   // ignore: deprecated_member_use
   Future<String?> token() => _messaging.getToken();
+
+  @override
+  // ignore: deprecated_member_use
+  Future<void> deleteToken() => _messaging.deleteToken();
 
   @override
   // ignore: deprecated_member_use

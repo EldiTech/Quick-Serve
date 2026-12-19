@@ -17,15 +17,29 @@ const pushAskedKey = 'push-asked';
 /// Tells the notification server which phone to notify, and which not to.
 /// Never throws; a failure is only logged.
 class DeviceRegistrar {
-  DeviceRegistrar(this.idToken, {http.Client? client})
-    : _client = client ?? http.Client();
+  DeviceRegistrar(
+    this.idToken, {
+    http.Client? client,
+    this.serverUrl = notifyServerUrl,
+    this.unregisterTimeout = defaultUnregisterTimeout,
+  }) : _client = client ?? http.Client();
+
+  /// How long an unregister may take in all, the ID token included: logging
+  /// out waits for it, so it is short.
+  static const defaultUnregisterTimeout = Duration(seconds: 5);
+
+  /// The server's address; nothing is sent while it is empty.
+  final String serverUrl;
+
+  /// How long [unregister] may take in all.
+  final Duration unregisterTimeout;
 
   /// The signed-in user's Firebase ID token; null when nobody is signed in.
   final Future<String?> Function() idToken;
 
   final http.Client _client;
 
-  Uri get _url => Uri.parse('$notifyServerUrl/api/devices');
+  Uri get _url => Uri.parse('$serverUrl/api/devices');
 
   /// True when the server took [token] for the signed-in user.
   Future<bool> register(String token) async {
@@ -47,7 +61,7 @@ class DeviceRegistrar {
         ..headers.addAll(headers)
         ..body = jsonEncode({'token': token});
       return _client.send(request).then(http.Response.fromStream);
-    }, const Duration(seconds: 8));
+    }, unregisterTimeout);
   }
 
   Future<bool> _send(
@@ -55,16 +69,22 @@ class DeviceRegistrar {
     Future<http.Response> Function(Map<String, String> headers) call,
     Duration timeout,
   ) async {
-    if (notifyServerUrl.isEmpty) return false;
+    if (serverUrl.isEmpty) return false;
     try {
-      final id = await idToken();
-      if (id == null || id.isEmpty) return false;
-      final response = await call({
-        'Authorization': 'Bearer $id',
-        'Content-Type': 'application/json',
-      }).timeout(timeout);
-      if (response.statusCode >= 200 && response.statusCode < 300) return true;
-      debugPrint('Device $what refused: ${response.statusCode}');
+      // [timeout] covers the ID token too, not just the request.
+      return await (() async {
+        final id = await idToken();
+        if (id == null || id.isEmpty) return false;
+        final response = await call({
+          'Authorization': 'Bearer $id',
+          'Content-Type': 'application/json',
+        });
+        if (response.statusCode >= 200 && response.statusCode < 300) {
+          return true;
+        }
+        debugPrint('Device $what refused: ${response.statusCode}');
+        return false;
+      })().timeout(timeout);
     } on Object catch (e) {
       debugPrint('Device $what failed: $e');
     }
@@ -106,6 +126,11 @@ class PhonePushService implements PushService {
 
   /// The token registered last, for [unregister].
   String? _lastToken;
+
+  /// Set by [unregister] until the person is signed out (or [resume]): the
+  /// token the platform issues after it is dropped must not register the
+  /// account that is leaving.
+  var _leaving = false;
 
   /// Registering and unregistering run one after the other, so a
   /// registration still in flight when the person logs out can't land after
@@ -159,6 +184,7 @@ class PhonePushService implements PushService {
     });
     await _guard('watch the signed-in user', () async {
       accounts.watchUser().listen((user) {
+        if (user == null) _leaving = false;
         if (user != null) unawaited(_register());
       }, onError: (Object e) => debugPrint('Account state unavailable: $e'));
       if (accounts.currentUser != null) unawaited(_register());
@@ -202,8 +228,8 @@ class PhonePushService implements PushService {
   /// [token] is a fresh one from a refresh; otherwise the current one.
   Future<void> _register({String? token}) => _enqueue(() async {
     final user = _accounts?.currentUser;
-    if (user == null) return;
-    if (await permission() != PushPermission.granted) return;
+    if (user == null || _leaving) return;
+    if (await _readPermission() != PushPermission.granted) return;
     final current = token ?? await _platform.token();
     if (current == null || current.isEmpty) return;
     final key = '${user.uid}|$current';
@@ -214,8 +240,17 @@ class PhonePushService implements PushService {
     }
   });
 
+  /// The current permission. Also registers the phone when it is granted:
+  /// that is how switching notifications on in the phone's Settings reaches
+  /// the server (the dedup in [_register] makes repeats free).
   @override
   Future<PushPermission> permission() async {
+    final now = await _readPermission();
+    if (now == PushPermission.granted) unawaited(_register());
+    return now;
+  }
+
+  Future<PushPermission> _readPermission() async {
     try {
       if (await _platform.allowed()) return PushPermission.granted;
       final prefs = await SharedPreferences.getInstance();
@@ -231,13 +266,14 @@ class PhonePushService implements PushService {
   @override
   Future<PushPermission> ask() async {
     try {
-      final now = await permission();
+      final now = await _readPermission();
+      if (now == PushPermission.granted) unawaited(_register());
       if (now != PushPermission.notAsked) return now;
       // Remember the asking first: an answer of "no" must never ask again.
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(pushAskedKey, true);
       await _platform.requestPermission();
-      final after = await permission();
+      final after = await _readPermission();
       if (after == PushPermission.granted) unawaited(_register());
       return after;
     } on Object catch (e) {
@@ -252,11 +288,26 @@ class PhonePushService implements PushService {
 
   @override
   Future<void> unregister() => _enqueue(() async {
-    final token = _lastToken ?? await _platform.token();
+    _leaving = true;
+    final known = _lastToken;
     _registered = null;
     _lastToken = null;
-    if (token != null && token.isNotEmpty) await _registrar.unregister(token);
+    try {
+      final token = known ?? await _platform.token();
+      if (token != null && token.isNotEmpty) await _registrar.unregister(token);
+    } finally {
+      // Whether or not the server heard: this phone's token is dropped, so
+      // it can't be notified for the account that is leaving. The next
+      // sign-in registers the fresh one.
+      await _guard('drop the device token', _platform.deleteToken);
+    }
   });
+
+  @override
+  Future<void> resume() {
+    _leaving = false;
+    return _register();
+  }
 
   /// Runs [action]; whatever it throws is logged, never passed on.
   Future<void> _guard(String what, Future<void> Function() action) async {

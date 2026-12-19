@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
@@ -95,6 +96,27 @@ void main() {
       expect(accounts.currentUser, isNull);
     });
 
+    test('a delete that fails (wrong password) puts the phone back, and '
+        'rethrows', () async {
+      final accounts = FakeAccountRepository.signedIn();
+      final push = FakePushService();
+      await expectLater(
+        PushAwareAccounts(accounts, push).deleteAccount(password: 'wrong'),
+        throwsA(anything),
+      );
+      expect(push.unregisters, 1);
+      expect(push.resumes, 1);
+      expect(accounts.currentUser, isNotNull);
+    });
+
+    test('a delete that works does not put the phone back', () async {
+      final accounts = FakeAccountRepository.signedIn();
+      final push = FakePushService();
+      await PushAwareAccounts(accounts, push)
+          .deleteAccount(password: 'secret-pass');
+      expect(push.resumes, 0);
+    });
+
     test('everything else is the inner repository', () async {
       final accounts = FakeAccountRepository.signedIn();
       final wrapped = PushAwareAccounts(accounts, FakePushService());
@@ -145,6 +167,7 @@ void main() {
     expect(await none.permission(), PushPermission.denied);
     expect(await none.ask(), PushPermission.denied);
     await none.unregister();
+    await none.resume();
     await none.openSettings();
     expect(none.onScreen.storeId, isNull);
   });
@@ -184,6 +207,28 @@ void main() {
   });
 
   group('DeviceRegistrar', () {
+    test('without a server address it makes no request at all', () async {
+      final registrar = DeviceRegistrar(
+        () async => fail('no ID token should be fetched'),
+        client: MockClient((request) async => fail('no call expected')),
+        serverUrl: '',
+      );
+      expect(await registrar.register('tok'), isFalse);
+      expect(await registrar.unregister('tok'), isFalse);
+    });
+
+    test('an unregister that hangs gives up after its bound, ID token '
+        'included', () async {
+      final registrar = DeviceRegistrar(
+        () => Completer<String?>().future, // never answers
+        client: MockClient((request) async => fail('no call expected')),
+        serverUrl: 'https://notify.test',
+        unregisterTimeout: const Duration(milliseconds: 50),
+      );
+      expect(await registrar.unregister('tok'), isFalse);
+      expect(DeviceRegistrar.defaultUnregisterTimeout, const Duration(seconds: 5));
+    });
+
     test('registers with the ID token, and unregisters with DELETE', () async {
       final seen = <http.BaseRequest>[];
       final bodies = <String>[];
@@ -192,7 +237,11 @@ void main() {
         bodies.add(request.body);
         return http.Response('', 204);
       });
-      final registrar = DeviceRegistrar(() async => 'id-1', client: client);
+      final registrar = DeviceRegistrar(
+        () async => 'id-1',
+        client: client,
+        serverUrl: 'https://notify.test',
+      );
 
       expect(await registrar.register('tok'), isTrue);
       expect(await registrar.unregister('tok'), isTrue);
@@ -212,6 +261,7 @@ void main() {
         var calls = 0;
         final failing = DeviceRegistrar(
           () async => 'id',
+          serverUrl: 'https://notify.test',
           client: MockClient((request) async {
             calls++;
             if (calls == 1) return http.Response('no', 401);
@@ -224,11 +274,13 @@ void main() {
 
         final signedOut = DeviceRegistrar(
           () async => null,
+          serverUrl: 'https://notify.test',
           client: MockClient((request) async => fail('no call expected')),
         );
         expect(await signedOut.register('t'), isFalse);
         final tokenFails = DeviceRegistrar(
           () async => throw StateError('no token'),
+          serverUrl: 'https://notify.test',
           client: MockClient((request) async => fail('no call expected')),
         );
         expect(await tokenFails.unregister('t'), isFalse);

@@ -21,6 +21,14 @@ class PushAwareAccounts implements AccountRepository {
     }
   }
 
+  Future<void> _resume() async {
+    try {
+      await push.resume();
+    } on Object catch (e) {
+      debugPrint('Device not registered again: $e');
+    }
+  }
+
   @override
   Future<void> logOut() async {
     await _unregister();
@@ -30,7 +38,13 @@ class PushAwareAccounts implements AccountRepository {
   @override
   Future<void> deleteAccount({required String password}) async {
     await _unregister();
-    await inner.deleteAccount(password: password);
+    try {
+      await inner.deleteAccount(password: password);
+    } on Object {
+      // Still signed in (the password was wrong): notify this phone again.
+      await _resume();
+      rethrow;
+    }
   }
 
   @override

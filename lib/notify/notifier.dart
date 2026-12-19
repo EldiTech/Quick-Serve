@@ -20,7 +20,7 @@ class NoNotifier implements Notifier {
   void orderChanged(String orderId) {}
 }
 
-/// Posts `{"orderId": id}` to `$notifyServerUrl/api/notify` with the signed-in
+/// Posts `{"orderId": id}` to `$serverUrl/api/notify` with the signed-in
 /// user's Firebase ID token. A failure (thrown, or a 5xx) is tried once more
 /// after [retryAfter]; a 4xx is not. Errors are only logged: a notification
 /// that doesn't go out must never affect an order.
@@ -29,10 +29,14 @@ class HttpNotifier implements Notifier {
     this.idToken, {
     http.Client? client,
     this.retryAfter = const Duration(seconds: 3),
+    this.serverUrl = notifyServerUrl,
   }) : _client = client ?? http.Client();
 
   /// The signed-in user's ID token; null when nobody is signed in.
   final Future<String?> Function() idToken;
+
+  /// The server's address; nothing is sent while it is empty.
+  final String serverUrl;
 
   /// How long to wait before the one retry.
   final Duration retryAfter;
@@ -48,7 +52,7 @@ class HttpNotifier implements Notifier {
 
   @override
   void orderChanged(String orderId) {
-    if (notifyServerUrl.isEmpty) return;
+    if (serverUrl.isEmpty) return;
     final send = _send(orderId);
     lastSend = send;
     unawaited(send);
@@ -72,7 +76,7 @@ class HttpNotifier implements Notifier {
     try {
       final response = await _client
           .post(
-            Uri.parse('$notifyServerUrl/api/notify'),
+            Uri.parse('$serverUrl/api/notify'),
             headers: {
               'Authorization': 'Bearer $token',
               'Content-Type': 'application/json',

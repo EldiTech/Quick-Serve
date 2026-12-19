@@ -22,6 +22,8 @@ class FakePlatform implements PushPlatform {
   PushMessage? initial;
   bool setUpFails = false;
   bool tokenFails = false;
+  bool deleteFails = false;
+  var deletes = 0;
   void Function(String? payload)? tapLocal;
 
   final shown =
@@ -60,6 +62,12 @@ class FakePlatform implements PushPlatform {
   Stream<String> get onTokenRefresh => refreshes.stream;
 
   @override
+  Future<void> deleteToken() async {
+    deletes++;
+    if (deleteFails) throw StateError('no play services');
+  }
+
+  @override
   Future<bool> allowed() async => isAllowed;
 
   @override
@@ -88,9 +96,13 @@ class FakeServer {
   final calls = <String>[];
   var status = 204;
 
+  /// Every call fails as if the server were unreachable.
+  var unreachable = false;
+
   http.Client get client => MockClient((request) async {
     final token = (jsonDecode(request.body) as Map)['token'];
     calls.add('${request.method} $token ${request.headers['Authorization']}');
+    if (unreachable) throw http.ClientException('offline');
     return http.Response('', status);
   });
 }
@@ -127,6 +139,7 @@ void main() {
         // The bearer says which account it was sent for.
         () async => 'id-${accounts.currentUser?.uid}',
         client: server.client,
+        serverUrl: 'https://notify.test',
       ),
     );
   });
@@ -178,6 +191,26 @@ void main() {
       await pumpEventQueue();
       await push.idle;
       expect(server.calls, ['POST tok-1 Bearer id-${uid()}']);
+    });
+
+    test('turning notifications on in Settings registers the phone, once',
+        () async {
+      platform.isAllowed = false;
+      await start();
+      expect(await push.permission(), PushPermission.notAsked);
+      await push.idle;
+      expect(server.calls, isEmpty);
+
+      platform.isAllowed = true; // switched on in the phone's Settings
+      expect(await push.permission(), PushPermission.granted);
+      await pumpEventQueue();
+      await push.idle;
+      expect(server.calls, ['POST tok-1 Bearer id-${uid()}']);
+
+      expect(await push.permission(), PushPermission.granted);
+      await pumpEventQueue();
+      await push.idle;
+      expect(server.calls, hasLength(1)); // same user and token: free
     });
 
     test('a plugin failure reads as denied and never throws', () async {
@@ -318,7 +351,7 @@ void main() {
         registrar: DeviceRegistrar(() async {
           await gate.future;
           return 'id-${accounts.currentUser?.uid}';
-        }, client: server.client),
+        }, client: server.client, serverUrl: 'https://notify.test'),
       );
       await slow.start(accounts: accounts, onTap: taps.add);
       await pumpEventQueue(); // the POST is now waiting on the gate
@@ -329,6 +362,58 @@ void main() {
       await done;
       await slow.idle;
       expect(server.calls.map((c) => c.split(' ').first), ['POST', 'DELETE']);
+    });
+
+    test('the phone token is dropped even when the server is unreachable',
+        () async {
+      await start();
+      server.unreachable = true;
+      await push.unregister();
+      expect(server.calls.last, startsWith('DELETE tok-1'));
+      expect(platform.deletes, 1);
+    });
+
+    test('a token that can not be dropped does not throw', () async {
+      await start();
+      platform.deleteFails = true;
+      await push.unregister();
+      expect(platform.deletes, 1);
+    });
+
+    test('after sign-out the next sign-in registers the fresh token',
+        () async {
+      await start();
+      await push.unregister();
+      await accounts.logOut();
+      platform.currentToken = 'tok-fresh'; // what Firebase issues afterwards
+      accounts.addAccount(
+        name: 'Ben',
+        email: 'ben@example.com',
+        password: 'pw-pw-pw',
+      );
+      await accounts.logIn(email: 'ben@example.com', password: 'pw-pw-pw');
+      await pumpEventQueue();
+      await push.idle;
+      expect(server.calls.last, 'POST tok-fresh Bearer id-${uid()}');
+    });
+
+    test('a token refreshed by the drop does not re-register the account '
+        'being signed out', () async {
+      await start();
+      await push.unregister();
+      platform.refreshes.add('tok-fresh'); // still signed in for a moment
+      await pumpEventQueue();
+      await push.idle;
+      expect(server.calls.map((c) => c.split(' ').first), ['POST', 'DELETE']);
+    });
+
+    test('resume registers again after an unregister that was not followed '
+        'by a log out', () async {
+      await start();
+      await push.unregister();
+      platform.currentToken = 'tok-fresh';
+      await push.resume();
+      expect(server.calls.last, 'POST tok-fresh Bearer id-${uid()}');
     });
 
     test('never throws, even if the token can not be read', () async {

@@ -24,8 +24,10 @@ class NotifyingOrderRepository implements OrderRepository {
     Map<String, dynamic> data,
   ) async {
     final existing = await _inner.place(id, data);
-    // An earlier send of this id already told the server.
-    if (existing == null) _notifier.orderChanged(id);
+    // Also when an earlier try of this id got through: that try may not have
+    // told the server, and the server's once-only claim stops a second
+    // message.
+    _notifier.orderChanged(id);
     return existing;
   }
 
@@ -41,7 +43,15 @@ class NotifyingOrderRepository implements OrderRepository {
 
   @override
   Future<void> change(OrderRecord seen, Map<String, Object?> change) async {
-    await _inner.change(seen, change);
+    try {
+      await _inner.change(seen, change);
+    } on OrderException catch (e) {
+      // A write that timed out may still land: tell the server anyway (the
+      // notifier's delayed retry gives it time; the server refuses if
+      // nothing changed). Not when someone else moved the order first.
+      if (e.message == notSavedMessage) _notifier.orderChanged(seen.id);
+      rethrow;
+    }
     _notifier.orderChanged(seen.id);
   }
 

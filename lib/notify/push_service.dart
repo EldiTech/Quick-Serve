@@ -124,6 +124,11 @@ abstract interface class PushService {
   /// throws.
   Future<void> unregister();
 
+  /// Registers this device again for the signed-in account after an
+  /// [unregister] the person then didn't go through with (a delete that the
+  /// password refused). Never throws.
+  Future<void> resume();
+
   /// What the person is looking at.
   OnScreen get onScreen;
 }
@@ -154,6 +159,9 @@ class NoPushService implements PushService {
 
   @override
   Future<void> unregister() async {}
+
+  @override
+  Future<void> resume() async {}
 
   @override
   OnScreen get onScreen => _onScreen;
