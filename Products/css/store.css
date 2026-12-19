@@ -65,6 +65,8 @@ html { scrollbar-gutter: stable; }
 .board__search .search__input::-webkit-search-cancel-button { display: none; }
 .board__clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
 .board__tools .btn--secondary { margin-left: auto; }
+.board__tools .btn--secondary:not([hidden]) ~ .btn--secondary { margin-left: 0; }
+.board__tools .field__hint { margin: 0; flex-basis: 100%; }
 
 /* Stacked on a phone or a narrow window; five columns side by side from 1000px.
    A column never gets narrower than a card can read; where the five don't fit

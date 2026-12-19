@@ -22,6 +22,9 @@ import { h, $, show, icon } from './lib/dom.js';
 import { mountBoard } from './store/board.js';
 import { mountMenu } from './store/menu.js';
 import { mountSettings } from './store/settings.js';
+import { openOrder } from './store/order-panel.js';
+import { mountPush, unregisterPush } from './store/push.js';
+import { orderFromUrl } from './lib/push.js';
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -119,7 +122,12 @@ for (const input of [emailInput, passwordInput]) {
   input.addEventListener('input', () => { fieldError(input, null); loginError(null); });
 }
 
-const leave = () => signOut(auth);
+// Take this browser off the account's notifications first (it never throws and
+// gives up after 5 seconds), so the next person to sign in here doesn't get them.
+const leave = async () => {
+  await unregisterPush(ctx);
+  await signOut(auth);
+};
 $('sign-out').addEventListener('click', leave);
 $('unlinked-out').addEventListener('click', leave);
 
@@ -155,8 +163,18 @@ async function loadStores() {
     showView('unlinked');
     return;
   }
+  // Opened from a notification: run the store the order belongs to.
+  let target = null;
+  if (pending) {
+    const storeId = await orderStore(pending.id);
+    if (run !== loadRun || ctx.user?.uid !== uid) return;
+    if (stores.some((s) => s.id === storeId)) pending.storeId = storeId;
+    else clearPending();
+    target = pending?.storeId ?? null;
+  }
   const saved = localStorage.getItem(STORE_KEY);
-  const chosen = stores.find((s) => s.id === saved) ?? (stores.length === 1 ? stores[0] : null);
+  const chosen = stores.find((s) => s.id === target)
+    ?? stores.find((s) => s.id === saved) ?? (stores.length === 1 ? stores[0] : null);
   if (chosen) openStore(chosen.id);
   else showPicker();
 }
@@ -219,8 +237,66 @@ function mountScreens() {
     mountBoard($('panel-orders'), ctx),
     mountMenu($('panel-menu'), ctx),
     mountSettings($('panel-settings'), ctx),
+    mountPush(ctx, $('panel-orders').querySelector('.board__tools'), openFromNotification),
   ];
+  // Opened from a notification: show that order now that the board is up.
+  if (pending?.storeId === ctx.storeId) {
+    const { id } = pending;
+    clearPending();
+    openOrder(id, ctx);
+  } else if (pending?.storeId) {
+    clearPending();
+  }
 }
+
+// ---------------------------------------------------------------- opening an order from a notification
+
+// The order a tapped notification was for: {id, storeId} once its store is
+// known. It comes from ?order= in the address, or from the service worker
+// while the page is open.
+let pending = null;
+
+function takePending(id) {
+  pending = id ? { id, storeId: null } : null;
+}
+
+/** Forgets the pending order and takes ?order= out of the address. */
+function clearPending() {
+  pending = null;
+  const params = new URLSearchParams(location.search);
+  if (params.has('order')) {
+    params.delete('order');
+    const search = params.toString();
+    history.replaceState(history.state, '', location.pathname + (search ? `?${search}` : '') + location.hash);
+  }
+}
+
+/** The store an order belongs to, or null when it can't be read (not the owner's, gone, offline). */
+async function orderStore(id) {
+  try {
+    const snap = await getDoc(doc(db, 'orders', id));
+    const storeId = snap.exists() ? snap.data().storeId : null;
+    return typeof storeId === 'string' ? storeId : null;
+  } catch (err) {
+    console.warn('Could not read the order from the notification', err);
+    return null;
+  }
+}
+
+/** The service worker says a notification for this order was tapped. */
+async function openFromNotification(id) {
+  if (!ctx.user) return;
+  const storeId = await orderStore(id);
+  if (!ctx.user || !stores.some((s) => s.id === storeId)) return; // not one of this owner's orders
+  if (storeId === ctx.storeId) {
+    openOrder(id, ctx);
+  } else {
+    pending = { id, storeId };
+    openStore(storeId);
+  }
+}
+
+takePending(orderFromUrl(location.search));
 
 /** Stops every listener of the open store. */
 function closeStore() {

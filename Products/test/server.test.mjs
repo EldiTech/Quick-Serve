@@ -129,3 +129,9 @@ test('a folder is not served as a file', async () => {
 test('the publishing script is not served', async () => {
   assert.equal((await get('/tools/publish-apk.mjs')).status, 404);
 });
+
+test('/firebase-messaging-sw.js is served as JavaScript', async () => {
+  const res = await get('/firebase-messaging-sw.js');
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /javascript/);
+});

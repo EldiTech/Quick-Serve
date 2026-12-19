@@ -14,6 +14,8 @@ import {
 import { formatPhone } from '../lib/owner-settings.js';
 import { h, show, icon } from '../lib/dom.js';
 import { withDeadline } from '../lib/deadline.js';
+import { notifyOrder } from '../lib/push.js';
+import { notifyServer } from '../firebase/firebase-public.js';
 import { mountChat } from './chat.js';
 
 const TIMEOUT_MS = 15_000;
@@ -195,18 +197,28 @@ export function openOrder(orderId, ctx) {
     // A change that lands after "Not saved" corrects the message, unless a
     // newer change has been tried since.
     const late = (ok, moved) => {
+      if (ok && !moved) tellServer(seen.id); // it did save, after the time limit
       if (!ok || closed || attempt !== attempts) return;
       message = moved ? ORDER_CHANGED : null;
       render();
     };
     try {
       await changeOrder(db, seen, change, late);
+      tellServer(seen.id);
     } catch (err) {
       message = err.message === ORDER_CHANGED ? ORDER_CHANGED : NOT_SAVED;
     } finally {
       busy = false;
       if (!closed) render();
     }
+  }
+
+  // Tells the notification server the order changed. Not awaited and never
+  // an error on screen: a missed call only means a missed notification.
+  function tellServer(orderId) {
+    ctx.auth.currentUser?.getIdToken()
+      .then((token) => notifyOrder(fetch, notifyServer, token, orderId))
+      .catch((err) => console.warn('Could not tell the notification server', err));
   }
 
   async function paymentNotFound(seen) {

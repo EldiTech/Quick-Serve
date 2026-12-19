@@ -13,3 +13,15 @@ export const firebaseConfig = {
 
 // The project's Firestore database is named "default" (not "(default)").
 export const databaseId = 'default';
+
+// Web push (order notifications). Both are public, like the settings above.
+// vapidKey is the "Web Push certificate" public key from Firebase console >
+// Project settings > Cloud Messaging; it stays empty until that is generated,
+// and while it is empty the "Turn on notifications" button stays hidden.
+// firebase-messaging-sw.js repeats firebaseConfig above (a service worker
+// can't import this file); a test keeps the two the same.
+export const vapidKey = '';
+
+// The Vercel project that sends the notifications (server/). Set it to the
+// project's address after deploying.
+export const notifyServer = 'https://quickserve-notify.vercel.app';

@@ -62,3 +62,8 @@ test('every picture in img/art is published', () => {
   const art = existsSync(join(root, 'img/art')) ? readdirSync(join(root, 'img/art')) : [];
   assert.deepEqual(art.map((f) => `img/art/${f}`).filter(leftOut), []);
 });
+
+test('firebase-messaging-sw.js is served', () => {
+  assert.ok(existsSync(join(root, 'firebase-messaging-sw.js')));
+  assert.ok(!leftOut('firebase-messaging-sw.js'));
+});
