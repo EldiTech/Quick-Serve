@@ -37,6 +37,8 @@ export function messageFor(event, order, nowMs) {
   const name = clip(order.customerName, 40);
   const who = name || 'A customer';
   const store = clip(order.storeName, 40);
+  // A missing name must not leave a title starting with a space.
+  const storeTitle = store || 'The store';
   const total = pesos(order.total);
   const pickup = pickupWords(order.pickup, nowMs);
   switch (event) {
@@ -52,17 +54,17 @@ export function messageFor(event, order, nowMs) {
       };
     }
     case 'confirmed':
-      return { title: `${store} confirmed your payment`, body: join([code, pickup]) };
+      return { title: `${storeTitle} confirmed your payment`, body: join([code, pickup]) };
     case 'rejected':
       return {
-        title: `${store} couldn't find your payment`,
+        title: `${storeTitle} couldn't find your payment`,
         body: `"${clip(order.payment?.note, 100)}". Send the receipt again.`,
       };
     case 'ready':
-      return { title: 'Your order is ready!', body: `Show ${code} at the ${store} counter.` };
+      return { title: 'Your order is ready!', body: `Show ${code} at the ${store || "store"} counter.` };
     case 'declined':
       return {
-        title: `${store} declined your order`,
+        title: `${storeTitle} declined your order`,
         body: `"${clip(order.reason, 100)}". If you paid, they'll send it back by GCash.`,
       };
     default:

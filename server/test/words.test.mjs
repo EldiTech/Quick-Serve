@@ -100,6 +100,16 @@ test('long names are cut at 40', () => {
   assert.equal(d.title, `${'n'.repeat(39)}… declined your order`);
 });
 
+test('an empty store name reads as "The store" / "the store", never a leading space', () => {
+  for (const storeName of ['', '   ', undefined]) {
+    const o = { ...order, storeName };
+    assert.equal(messageFor('confirmed', o, now).title, 'The store confirmed your payment');
+    assert.equal(messageFor('rejected', o, now).title, "The store couldn't find your payment");
+    assert.equal(messageFor('declined', o, now).title, 'The store declined your order');
+    assert.equal(messageFor('ready', o, now).body, 'Show C614 at the store counter.');
+  }
+});
+
 test('missing parts are dropped', () => {
   const noName = messageFor('placed', { ...order, customerName: '' }, now);
   assert.deepEqual(noName, { title: 'New order · C614', body: '3 items · ₱186 · Pickup 2:30 PM' });
