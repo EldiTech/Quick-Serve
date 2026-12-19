@@ -5,7 +5,7 @@
 // disturb the board: every failure is logged and the page carries on.
 
 import { vapidKey, notifyServer } from '../firebase/firebase-public.js';
-import { buttonState, BLOCKED_TEXT } from '../lib/push.js';
+import { buttonState, pushConfigured, showWhileOpen, BLOCKED_TEXT } from '../lib/push.js';
 import { h, show, icon } from '../lib/dom.js';
 
 const MESSAGING = 'https://www.gstatic.com/firebasejs/11.10.0/firebase-messaging.js';
@@ -15,6 +15,8 @@ const UNREGISTER_MS = 5000;
 let sdk = null;          // the loaded messaging module, once needed
 let current = null;      // {messaging, token, uid} of this browser's registration
 let working = Promise.resolve(); // register / unregister, one at a time
+let stopListening = null; // unsubscribes the open-page message listener
+let openCtx = null;       // the store page the listener belongs to
 
 const loadSdk = () => (sdk ??= import(MESSAGING));
 
@@ -32,6 +34,7 @@ async function fullSupport() {
 }
 
 async function call(ctx, method, body) {
+  if (!notifyServer) return; // before the first deploy nothing is sent anywhere
   const idToken = await ctx.auth.currentUser.getIdToken();
   const res = await fetch(`${notifyServer}/api/devices`, {
     method,
@@ -56,6 +59,30 @@ async function register(ctx) {
     await call(ctx, 'POST', { token, platform: 'web' });
   }
   current = { messaging, token, uid };
+  openCtx = ctx;
+  if (!stopListening) {
+    // While this page is open Firebase leaves the messages to the page: the
+    // open store's own board already rings, but another store of the same
+    // owner would be missed, so show those through the worker.
+    try {
+      const { onMessage } = await loadSdk();
+      stopListening = onMessage(messaging, (payload) => showOther(payload, registration));
+    } catch (err) {
+      console.warn('Could not listen for notifications while the page is open', err);
+    }
+  }
+}
+
+function showOther(payload, registration) {
+  const data = payload?.data;
+  if (!openCtx || !showWhileOpen(data, openCtx.storeId)) return;
+  const note = payload.notification || {};
+  registration.showNotification(note.title || 'New order', {
+    body: note.body || '',
+    tag: `${data.orderId}-store`,
+    icon: '/img/quickserve_mark.png',
+    data: { orderId: data.orderId },
+  }).catch((err) => console.warn('Could not show a notification', err));
 }
 
 /**
@@ -75,7 +102,7 @@ export function mountPush(ctx, host, onOrder) {
     if (stopped) return;
     const state = buttonState({
       supported,
-      configured: vapidKey !== '',
+      configured: pushConfigured(vapidKey, notifyServer),
       permission: supported ? Notification.permission : 'default',
       registered,
     });
@@ -107,7 +134,7 @@ export function mountPush(ctx, host, onOrder) {
   button.addEventListener('click', turnOn);
 
   (async () => {
-    if (vapidKey === '' || !(await fullSupport())) return; // hidden: nothing to offer
+    if (!pushConfigured(vapidKey, notifyServer) || !(await fullSupport())) return; // hidden: nothing to offer
     if (Notification.permission === 'granted') {
       // Allowed before: save this browser for the signed-in account again.
       try {
@@ -149,9 +176,16 @@ export async function unregisterPush(ctx) {
     await working.catch(() => {});
     if (!current || !ctx.auth.currentUser) return;
     const { messaging, token } = current;
-    current = null;
-    await call(ctx, 'DELETE', { token });
-    await (await loadSdk()).deleteToken(messaging);
+    current = null; // the next sign-in registers the fresh token
+    stopListening?.();
+    stopListening = null;
+    try {
+      await call(ctx, 'DELETE', { token });
+    } finally {
+      // Whether or not the server heard, drop this browser's token so the
+      // account that is leaving can't be notified here.
+      await (await loadSdk()).deleteToken(messaging);
+    }
   })().catch((err) => console.warn('Could not turn off notifications for this browser', err));
   await Promise.race([work, giveUp]);
   clearTimeout(timer);

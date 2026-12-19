@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { orderFromUrl, buttonState, notifyOrder } from '../js/lib/push.js';
+import { orderFromUrl, buttonState, notifyOrder, pushConfigured, showWhileOpen } from '../js/lib/push.js';
 import { firebaseConfig, vapidKey, notifyServer } from '../js/firebase/firebase-public.js';
 
 const ok = { supported: true, configured: true };
@@ -50,9 +50,38 @@ test('notifyOrder stops after the first answer, and a bad answer counts as a fai
   assert.equal(n, 2);
 });
 
+test('notifyOrder with no server address makes no request at all', async () => {
+  let n = 0;
+  await notifyOrder(async () => { n++; return { ok: true }; }, '', 't', 'o1', () => Promise.resolve());
+  await notifyOrder(async () => { n++; return { ok: true }; }, undefined, 't', 'o1', () => Promise.resolve());
+  assert.equal(n, 0);
+});
+
+test('notifications are configured only with both a vapid key and a server address', () => {
+  assert.equal(pushConfigured('key', 'https://x.test'), true);
+  assert.equal(pushConfigured('', 'https://x.test'), false);
+  assert.equal(pushConfigured('key', ''), false);
+  assert.equal(pushConfigured('', ''), false);
+});
+
+test('showWhileOpen: only a store notification for another store than the open one', () => {
+  const data = (over) => ({ orderId: 'o1', storeId: 's1', side: 'store', event: 'placed', ...over });
+  assert.equal(showWhileOpen(data(), 's1'), false); // the page rings for this one
+  assert.equal(showWhileOpen(data(), 's2'), true);
+  assert.equal(showWhileOpen(data({ storeId: 's9' }), 's1'), true);
+  assert.equal(showWhileOpen(data({ side: 'customer' }), 's2'), false);
+  assert.equal(showWhileOpen(data({ orderId: '' }), 's2'), false);
+  assert.equal(showWhileOpen(data({ orderId: undefined }), 's2'), false);
+  assert.equal(showWhileOpen(data({ storeId: '' }), 's2'), false);
+  assert.equal(showWhileOpen(undefined, 's2'), false);
+  assert.equal(showWhileOpen(null, 's2'), false);
+});
+
 test('the public push settings are set', () => {
   assert.equal(typeof vapidKey, 'string');
-  assert.match(notifyServer, /^https:\/\/[^/]+$/);
+  // Empty until the first Vercel deploy: nothing is sent to an address nobody
+  // here owns. After it, the address is a bare https origin.
+  assert.match(notifyServer, /^(https:\/\/[^/]+)?$/);
 });
 
 test("the service worker's inlined settings match firebase-public.js", () => {

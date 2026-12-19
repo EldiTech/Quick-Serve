@@ -216,6 +216,7 @@ export function openOrder(orderId, ctx) {
   // Tells the notification server the order changed. Not awaited and never
   // an error on screen: a missed call only means a missed notification.
   function tellServer(orderId) {
+    if (!notifyServer) return;
     ctx.auth.currentUser?.getIdToken()
       .then((token) => notifyOrder(fetch, notifyServer, token, orderId))
       .catch((err) => console.warn('Could not tell the notification server', err));

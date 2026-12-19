@@ -23,13 +23,30 @@ export function buttonState({ supported, configured, permission, registered }) {
   return 'offer';
 }
 
+/** Whether the notifications can work at all: the web push key and the server's address are both set. */
+export const pushConfigured = (vapidKey, notifyServer) => Boolean(vapidKey) && Boolean(notifyServer);
+
+/**
+ * Whether a notification that arrives while /store is open should still be
+ * shown: only a store notification about another store than the one open
+ * (the open store's own board rings and shows it already).
+ */
+export function showWhileOpen(data, currentStoreId) {
+  if (!data || data.side !== 'store') return false;
+  if (typeof data.orderId !== 'string' || data.orderId === '') return false;
+  if (typeof data.storeId !== 'string' || data.storeId === '') return false;
+  return data.storeId !== currentStoreId;
+}
+
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Tells the notification server an order changed. One retry after 3 seconds;
- * never throws, never fails the order change. `wait` is for tests.
+ * never throws, never fails the order change. With no server address (before
+ * the first deploy) it does nothing. `wait` is for tests.
  */
 export async function notifyOrder(fetchFn, url, idToken, orderId, wait = pause) {
+  if (!url) return;
   const send = async () => {
     const res = await fetchFn(`${url}/api/notify`, {
       method: 'POST',

@@ -22,6 +22,8 @@ export const databaseId = 'default';
 // can't import this file); a test keeps the two the same.
 export const vapidKey = '';
 
-// The Vercel project that sends the notifications (server/). Set it to the
-// project's address after deploying.
-export const notifyServer = 'https://quickserve-notify.vercel.app';
+// The Vercel project that sends the notifications (server/). Empty until the
+// first deploy: set it to the address Vercel prints then. While it is empty
+// nothing is sent (no sign-in token goes to an address nobody here owns) and
+// the "Turn on notifications" button stays hidden.
+export const notifyServer = '';
