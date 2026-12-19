@@ -6,6 +6,7 @@ import '../account/account.dart';
 import '../account/confirm_email.dart';
 import '../auth/login_screen.dart';
 import '../auth/validators.dart';
+import '../notify/push_service.dart';
 import '../orders/order_track_screen.dart';
 import '../stores/product_data.dart';
 import '../stores/store_data.dart';
@@ -501,6 +502,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
 
     final cart = CartScope.read(context);
     final orders = OrderScope.of(context);
+    final push = PushScope.of(context);
     final navigator = Navigator.of(context);
     final draft = cart.draft;
     if (draft == null) return;
@@ -535,6 +537,9 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     // It reached the store: it leaves the phone, even if this screen
     // was closed meanwhile.
     cart.clear();
+    // The first order this phone places is the moment to ask about
+    // notifications; not waited for, so the order's screen isn't held up.
+    if (existing == null) unawaited(_askForNotifications(push));
     if (!mounted) return;
     setState(() => _sent = true);
     // The order's own screen follows it live; when an earlier try had
@@ -552,6 +557,16 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         ),
       ),
     );
+  }
+}
+
+/// Puts the notifications question once: only while it hasn't been asked.
+/// Nothing here may fail the order, which has already reached the store.
+Future<void> _askForNotifications(PushService push) async {
+  try {
+    if (await push.permission() == PushPermission.notAsked) await push.ask();
+  } catch (e) {
+    debugPrint('Notification question skipped: $e');
   }
 }
 

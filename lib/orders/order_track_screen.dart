@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../chat/chat_parts.dart';
 import '../common/clock.dart';
 import '../device/device_services.dart';
+import '../notify/on_screen_mark.dart';
 import '../order/chat_message.dart';
 import '../order/order_record.dart';
 import '../order/order_repository.dart';
@@ -118,67 +119,70 @@ class _OrderTrackScreenState extends State<OrderTrackScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Your order'),
-        automaticallyImplyLeading: !widget.fromCheckout,
-      ),
-      // The stores outside the order, so both keep listening while the
-      // order comes and goes (an error, then Try again).
-      body: StreamBuilder<List<Store>>(
-        stream: _stores,
-        initialData: storesInHand(_storeRepository!),
-        builder: (context, stores) => StreamBuilder<OrderRecord?>(
-          stream: _order,
-          builder: (context, snap) {
-            final order = snap.data;
-            if (snap.hasError) {
-              debugPrint(
-                'Order ${widget.orderId} failed to load: ${snap.error}',
-              );
-              return _Problem(onRetry: _retry);
-            }
-            if (order == null) {
-              return snap.connectionState == ConnectionState.waiting
-                  ? const _Waiting()
-                  : _Problem(onRetry: _retry);
-            }
-            return _OrderView(
-              order: order,
-              store: stores.data
-                  ?.where((s) => s.id == order.storeId)
-                  .firstOrNull,
-              note: widget.note,
-              now: widget.now?.call() ?? ClockScope.nowOf(context),
-              cancelling: _cancelling,
-              onCancel: () => _cancel(order),
-            );
-          },
+    return OnScreenMark.order(
+      orderId: widget.orderId,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Your order'),
+          automaticallyImplyLeading: !widget.fromCheckout,
         ),
-      ),
-      bottomNavigationBar: widget.fromCheckout
-          ? DecoratedBox(
-              // A line above, so the page doesn't just stop behind the button.
-              decoration: const BoxDecoration(
-                color: Brand.paperLight,
-                border: Border(top: BorderSide(color: Brand.mist)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(56),
-                      textStyle: Brand.text(16, weight: 900),
+        // The stores outside the order, so both keep listening while the
+        // order comes and goes (an error, then Try again).
+        body: StreamBuilder<List<Store>>(
+          stream: _stores,
+          initialData: storesInHand(_storeRepository!),
+          builder: (context, stores) => StreamBuilder<OrderRecord?>(
+            stream: _order,
+            builder: (context, snap) {
+              final order = snap.data;
+              if (snap.hasError) {
+                debugPrint(
+                  'Order ${widget.orderId} failed to load: ${snap.error}',
+                );
+                return _Problem(onRetry: _retry);
+              }
+              if (order == null) {
+                return snap.connectionState == ConnectionState.waiting
+                    ? const _Waiting()
+                    : _Problem(onRetry: _retry);
+              }
+              return _OrderView(
+                order: order,
+                store: stores.data
+                    ?.where((s) => s.id == order.storeId)
+                    .firstOrNull,
+                note: widget.note,
+                now: widget.now?.call() ?? ClockScope.nowOf(context),
+                cancelling: _cancelling,
+                onCancel: () => _cancel(order),
+              );
+            },
+          ),
+        ),
+        bottomNavigationBar: widget.fromCheckout
+            ? DecoratedBox(
+                // A line above, so the page doesn't just stop behind the button.
+                decoration: const BoxDecoration(
+                  color: Brand.paperLight,
+                  border: Border(top: BorderSide(color: Brand.mist)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(56),
+                        textStyle: Brand.text(16, weight: 900),
+                      ),
+                      child: const Text('Done'),
                     ),
-                    child: const Text('Done'),
                   ),
                 ),
-              ),
-            )
-          : null,
+              )
+            : null,
+      ),
     );
   }
 }

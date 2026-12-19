@@ -4,6 +4,8 @@ import '../account/account.dart';
 import '../account/profile_screen.dart';
 import '../auth/login_screen.dart';
 import '../home/home_screen.dart';
+import '../notify/open_from_push.dart';
+import '../notify/push_service.dart';
 import '../orders/orders_tab.dart';
 import '../stores/stores_screen.dart';
 import '../theme/brand.dart';
@@ -44,6 +46,22 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     AppShell._shown = this;
+    // Once the shell is up, so a tap on a notification (including the one
+    // that launched the app) finds a navigator to open the order in.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startPush());
+  }
+
+  Future<void> _startPush() async {
+    if (!mounted) return;
+    final navigator = Navigator.maybeOf(context);
+    try {
+      await PushScope.of(context).start(
+        accounts: AccountScope.repositoryOf(context),
+        onTap: (tap) => openFromPush(tap, fallback: navigator),
+      );
+    } catch (e) {
+      debugPrint('Notifications unavailable: $e');
+    }
   }
 
   @override

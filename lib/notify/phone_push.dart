@@ -91,6 +91,9 @@ class PhonePushService implements PushService {
   final DeviceRegistrar _registrar;
 
   @override
+  bool get available => true;
+
+  @override
   final OnScreen onScreen = OnScreen();
 
   AccountRepository? _accounts;

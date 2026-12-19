@@ -15,6 +15,9 @@ class FakePushService implements PushService {
   /// [ask] just returns [permissionNow].
   PushPermission? answerToAsk;
 
+  /// Whether notifications can work here (false stands for no Firebase).
+  var availableNow = true;
+
   /// Whether [unregister] throws (after counting).
   bool unregisterFails = false;
 
@@ -38,6 +41,9 @@ class FakePushService implements PushService {
 
   @override
   final OnScreen onScreen = OnScreen();
+
+  @override
+  bool get available => availableNow;
 
   @override
   Future<void> start({

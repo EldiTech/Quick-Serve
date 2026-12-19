@@ -14,6 +14,7 @@ import 'firebase_options.dart';
 import 'order/cart.dart';
 import 'notify/notifier.dart';
 import 'notify/notifying_orders.dart';
+import 'notify/open_from_push.dart';
 import 'notify/phone_push.dart';
 import 'notify/push_accounts.dart';
 import 'notify/push_service.dart';
@@ -180,6 +181,7 @@ class QuickServeApp extends StatelessWidget {
                   child: OwnerScope(
                     repository: owners,
                     child: MaterialApp(
+                      navigatorKey: appNavigatorKey,
                       title: 'QuickServe',
                       debugShowCheckedModeBanner: false,
                       theme: buildQuickServeTheme(),

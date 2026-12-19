@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../notify/on_screen_mark.dart';
 import '../stores/store_data.dart';
 import '../stores/store_repository.dart';
 import 'menu_switches.dart';
+import 'notifications_line.dart';
 import 'orders_board.dart';
 import 'store_settings.dart';
 
@@ -45,42 +47,54 @@ class _StoreSideScreenState extends State<StoreSideScreen> {
         final store = snap.data
             ?.where((s) => s.id == widget.storeId)
             .firstOrNull;
-        return Scaffold(
-          appBar: AppBar(title: Text(store?.name ?? 'Your store')),
-          // Every tab stays built, so the board keeps listening (and
-          // ringing) while Menu or Settings is open.
-          body: IndexedStack(
-            index: _tab,
-            children: [
-              OrdersBoard(
-                storeId: widget.storeId,
-                onNeedsAction: (n) => setState(() => _needsAction = n),
-              ),
-              MenuSwitches(storeId: widget.storeId),
-              StoreSettings(storeId: widget.storeId),
-            ],
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            destinations: [
-              NavigationDestination(
-                icon: _counted(const Icon(Icons.receipt_long_outlined)),
-                selectedIcon: _counted(const Icon(Icons.receipt_long_rounded)),
-                label: 'Orders',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.restaurant_menu_outlined),
-                selectedIcon: Icon(Icons.restaurant_menu_rounded),
-                label: 'Menu',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings_rounded),
-                label: 'Settings',
-              ),
-            ],
+        return OnScreenMark.store(
+          storeId: widget.storeId,
+          child: Scaffold(
+            appBar: AppBar(title: Text(store?.name ?? 'Your store')),
+            // Every tab stays built, so the board keeps listening (and
+            // ringing) while Menu or Settings is open.
+            body: IndexedStack(
+              index: _tab,
+              children: [
+                Column(
+                  children: [
+                    const NotificationsLine(),
+                    Expanded(
+                      child: OrdersBoard(
+                        storeId: widget.storeId,
+                        onNeedsAction: (n) => setState(() => _needsAction = n),
+                      ),
+                    ),
+                  ],
+                ),
+                MenuSwitches(storeId: widget.storeId),
+                StoreSettings(storeId: widget.storeId),
+              ],
+            ),
+            bottomNavigationBar: NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: (i) => setState(() => _tab = i),
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              destinations: [
+                NavigationDestination(
+                  icon: _counted(const Icon(Icons.receipt_long_outlined)),
+                  selectedIcon: _counted(
+                    const Icon(Icons.receipt_long_rounded),
+                  ),
+                  label: 'Orders',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.restaurant_menu_outlined),
+                  selectedIcon: Icon(Icons.restaurant_menu_rounded),
+                  label: 'Menu',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.settings_outlined),
+                  selectedIcon: Icon(Icons.settings_rounded),
+                  label: 'Settings',
+                ),
+              ],
+            ),
           ),
         );
       },

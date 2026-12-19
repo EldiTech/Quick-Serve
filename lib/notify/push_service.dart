@@ -97,6 +97,10 @@ bool showInForeground(Map<String, String> data, OnScreen onScreen) {
 /// Order notifications on this device: registering it with the server,
 /// asking permission, showing messages that arrive while the app is open.
 abstract interface class PushService {
+  /// Whether notifications can work here at all. False without Firebase, so
+  /// a "denied" answer there isn't shown to the person as "switched off".
+  bool get available;
+
   /// Creates the channels, then keeps this device registered for whoever is
   /// signed in in [accounts] (when permission is granted), including after
   /// the token changes. Calls [onTap] when a notification is tapped, once
@@ -129,6 +133,9 @@ class NoPushService implements PushService {
   const NoPushService();
 
   static final _onScreen = OnScreen();
+
+  @override
+  bool get available => false;
 
   @override
   Future<void> start({
