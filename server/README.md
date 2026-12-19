@@ -27,7 +27,7 @@ confirmed, rejected, ready and declined an owner of the order's store.
 
 | Name | What it is |
 | --- | --- |
-| `FIREBASE_SERVICE_ACCOUNT` | the whole service-account JSON of the Firebase project, pasted as one value |
+| `FIREBASE_SERVICE_ACCOUNT` | the whole service-account JSON of the Firebase project, piped in from its file as one value (see Deploy) |
 | `FIRESTORE_DATABASE_ID` | `default` (the database is named `default`, not `(default)`) |
 | `ALLOWED_ORIGINS` | `https://quick-serve-7ec9c.web.app,https://quick-serve-7ec9c.firebaseapp.com,http://localhost:5173` |
 
@@ -50,11 +50,28 @@ The tests use in-memory fakes and need no settings or network.
 2. `npx vercel login`
 3. From `server/`: `npx vercel link` (create a new project; when asked for the
    root directory, stay in `server/`).
-4. Add the three settings, once each, for Production:
-   `npx vercel env add FIREBASE_SERVICE_ACCOUNT`, then
-   `npx vercel env add FIRESTORE_DATABASE_ID`, then
-   `npx vercel env add ALLOWED_ORIGINS`. Paste the values from the table above
-   when asked.
+4. Add the three settings, once each, for Production. The service-account key is
+   piped in from its file, never pasted or printed (the file is in the repo
+   root, named `quick-serve-7ec9c-firebase-adminsdk-...json`, and ignored by
+   git):
+
+   ```
+   npx vercel env add FIREBASE_SERVICE_ACCOUNT production < ../<the adminsdk key file>.json
+   npx vercel env add FIRESTORE_DATABASE_ID production
+   npx vercel env add ALLOWED_ORIGINS production
+   ```
+
+   For the last two, type the values from the table above when asked.
 5. `npx vercel deploy --prod`
 
-The address Vercel prints is the one the app and website call.
+The address Vercel prints is the one the app and website call: put it in
+`lib/notify/server.dart` (`notifyServerUrl`) and
+`Products/js/firebase/firebase-public.js` (`notifyServer`). Both are empty
+until then, and nothing is sent while they are.
+
+## Firebase checks, once
+
+- Deploy the Firestore indexes the server's queries use:
+  `npx firebase-tools deploy --only firestore:indexes` (from the repo root).
+- In the Firebase console, Project settings, Cloud Messaging, check that
+  "Firebase Cloud Messaging API (V1)" is enabled.

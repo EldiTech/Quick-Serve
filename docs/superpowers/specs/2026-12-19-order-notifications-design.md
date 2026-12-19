@@ -178,7 +178,7 @@ before signing out, while the ID token still works.
 **`POST /api/notify`** `{orderId}`: sends whatever the order's current state calls
 for:
 
-1. Read `orders/{orderId}`. Missing: 204, nothing sent.
+1. Read `orders/{orderId}`. Missing: 200 `{sent: 0}`, nothing sent.
 2. Work out the event from the order as stored:
 
    | Order now | Event | To | Who may ask |
@@ -193,7 +193,7 @@ for:
    | anything else (`preparing`, `pickedUp`, …) | none | | |
 
    "Who may ask" is checked (the customer is `order.uid`; an owner has
-   `members/{storeId}_{uid}`). Anyone else gets 403. No event: 204.
+   `members/{storeId}_{uid}`). Anyone else gets 403. No event: 200 `{sent: 0}`.
 3. **Too old:** if `updatedAt` is more than 10 minutes ago, nothing is sent (a late
    retry must not ring a store about an old order).
 4. **Once only:** create `pushSent/{orderId}_{event}_{updatedAt in ms}` with
@@ -203,7 +203,7 @@ for:
    `updatedAt`, so they can't fake a new change.)
 5. **Who receives:** for the store, every `members` doc with that `storeId`, then
    their `pushDevices`; for the customer, `pushDevices` with `uid == order.uid`.
-   No devices: 204.
+   No devices: 200 `{sent: 0}`.
 6. **Send** with `messaging.sendEachForMulticast`, at most 500 tokens a call:
    - `notification: {title, body}` from the tables above (the words are built on the
      server from the order; text from the order is cut to fit, reasons in quotes).
