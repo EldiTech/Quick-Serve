@@ -14,6 +14,9 @@ import 'firebase_options.dart';
 import 'order/cart.dart';
 import 'notify/notifier.dart';
 import 'notify/notifying_orders.dart';
+import 'notify/phone_push.dart';
+import 'notify/push_accounts.dart';
+import 'notify/push_service.dart';
 import 'order/order_repository.dart';
 import 'store_side/owner_repository.dart';
 import 'shell/app_shell.dart';
@@ -35,7 +38,7 @@ Future<void> main() async {
   );
   _loadIconFont();
   unawaited(_loadInkSparkle());
-  final (stores, accounts, orders, owners) = await _connect();
+  final (stores, accounts, orders, owners, push) = await _connect();
   runApp(
     QuickServeApp(
       stores: stores,
@@ -44,6 +47,7 @@ Future<void> main() async {
       orders: orders,
       owners: owners,
       device: PhoneDeviceServices(),
+      push: push,
     ),
   );
 }
@@ -83,18 +87,27 @@ Future<void> _loadInkSparkle() async {
   }
 }
 
-/// Starts Firebase and returns the live stores, accounts, orders and owners;
-/// on a platform Firebase isn't set up for, placeholder stores and nothing
-/// else, so the app still runs.
-Future<(StoreRepository, AccountRepository, OrderRepository, OwnerRepository)>
+/// Starts Firebase and returns the live stores, accounts, orders, owners and
+/// notifications; on a platform Firebase isn't set up for, placeholder stores
+/// and nothing else, so the app still runs.
+Future<
+  (
+    StoreRepository,
+    AccountRepository,
+    OrderRepository,
+    OwnerRepository,
+    PushService,
+  )
+>
 _connect() async {
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    final push = PhonePushService();
     return (
       FirestoreStoreRepository(),
-      FirebaseAccountRepository(),
+      PushAwareAccounts(FirebaseAccountRepository(), push),
       NotifyingOrderRepository(
         FirestoreOrderRepository(),
         HttpNotifier(
@@ -102,6 +115,7 @@ _connect() async {
         ),
       ),
       FirestoreOwnerRepository(),
+      push,
     );
   } catch (e) {
     debugPrint('Firebase unavailable, running without it: $e');
@@ -110,6 +124,7 @@ _connect() async {
       const UnavailableAccountRepository(),
       const UnavailableOrderRepository(),
       const UnavailableOwnerRepository(),
+      const NoPushService(),
     );
   }
 }
@@ -123,6 +138,7 @@ class QuickServeApp extends StatelessWidget {
     this.orders = const UnavailableOrderRepository(),
     this.owners = const UnavailableOwnerRepository(),
     this.device = const NoDeviceServices(),
+    this.push = const NoPushService(),
   });
 
   /// Source of the store list for every screen.
@@ -143,30 +159,36 @@ class QuickServeApp extends StatelessWidget {
   /// Maps, the dialer, Photos, the chime and the clipboard.
   final DeviceServices device;
 
+  /// Order notifications on this phone.
+  final PushService push;
+
   @override
   Widget build(BuildContext context) {
-    return DeviceScope(
-      device: device,
-      child: ClockScope(
-        child: AccountScope(
-          repository: accounts,
-          child: StoreScope(
-            repository: stores,
-            child: CartScope(
-              storage: cartStorage,
-              child: OrderScope(
-                repository: orders,
-                child: OwnerScope(
-                  repository: owners,
-                  child: MaterialApp(
-                    title: 'QuickServe',
-                    debugShowCheckedModeBanner: false,
-                    theme: buildQuickServeTheme(),
-                    // Paper behind every route, so page transitions fade
-                    // through it rather than through black.
-                    builder: (context, child) =>
-                        ColoredBox(color: Brand.paper, child: child),
-                    home: SplashScreen(nextBuilder: (_) => const AppShell()),
+    return PushScope(
+      push: push,
+      child: DeviceScope(
+        device: device,
+        child: ClockScope(
+          child: AccountScope(
+            repository: accounts,
+            child: StoreScope(
+              repository: stores,
+              child: CartScope(
+                storage: cartStorage,
+                child: OrderScope(
+                  repository: orders,
+                  child: OwnerScope(
+                    repository: owners,
+                    child: MaterialApp(
+                      title: 'QuickServe',
+                      debugShowCheckedModeBanner: false,
+                      theme: buildQuickServeTheme(),
+                      // Paper behind every route, so page transitions fade
+                      // through it rather than through black.
+                      builder: (context, child) =>
+                          ColoredBox(color: Brand.paper, child: child),
+                      home: SplashScreen(nextBuilder: (_) => const AppShell()),
+                    ),
                   ),
                 ),
               ),

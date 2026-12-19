@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:quickserve/account/account.dart';
 import 'package:quickserve/common/clock.dart';
 import 'package:quickserve/device/device_services.dart';
+import 'package:quickserve/notify/push_service.dart';
 import 'package:quickserve/order/cart.dart';
 import 'package:quickserve/order/order_repository.dart';
 import 'package:quickserve/store_side/owner_repository.dart';
@@ -12,6 +13,7 @@ import 'fake_accounts.dart';
 import 'fake_device.dart';
 import 'fake_orders.dart';
 import 'fake_owners.dart';
+import 'fake_push.dart';
 import 'fake_stores.dart';
 
 /// [home] inside every scope the app has, each a fake unless given, and a
@@ -24,6 +26,7 @@ Widget testApp({
   FakeOrderRepository? orders,
   FakeOwnerRepository? owners,
   FakeDeviceServices? device,
+  FakePushService? push,
   CartStorage? cart,
   DateTime? now,
   bool reduceMotion = false,
@@ -37,22 +40,25 @@ Widget testApp({
         repository: orders ?? FakeOrderRepository(),
         child: OwnerScope(
           repository: owners ?? FakeOwnerRepository(),
-          child: DeviceScope(
-            device: device ?? FakeDeviceServices(),
-            child: ClockScope(
-              now: () => now ?? DateTime.utc(2026, 12, 15, 2, 0),
-              tick: null,
-              child: MaterialApp(
-                theme: buildQuickServeTheme(),
-                home: home,
-                builder: reduceMotion
-                    ? (context, child) => MediaQuery(
-                        data: MediaQuery.of(
-                          context,
-                        ).copyWith(disableAnimations: true),
-                        child: child!,
-                      )
-                    : null,
+          child: PushScope(
+            push: push ?? FakePushService(),
+            child: DeviceScope(
+              device: device ?? FakeDeviceServices(),
+              child: ClockScope(
+                now: () => now ?? DateTime.utc(2026, 12, 15, 2, 0),
+                tick: null,
+                child: MaterialApp(
+                  theme: buildQuickServeTheme(),
+                  home: home,
+                  builder: reduceMotion
+                      ? (context, child) => MediaQuery(
+                          data: MediaQuery.of(
+                            context,
+                          ).copyWith(disableAnimations: true),
+                          child: child!,
+                        )
+                      : null,
+                ),
               ),
             ),
           ),
