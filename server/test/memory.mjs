@@ -26,6 +26,7 @@ export function memoryStore(seed = {}) {
       claims.add(key);
       return true;
     },
+    async releaseClaim(key) { claims.delete(key); },
     async putDevice(id, { uid, token, platform }) { devices.set(id, { uid, token, platform }); },
     async deviceOwner(id) { return devices.get(id)?.uid ?? null; },
     async deleteDevice(id) { devices.delete(id); },

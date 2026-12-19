@@ -158,3 +158,39 @@ test('api/notify.js: real methods check the order id and answer {sent}', async (
   const out = await methods.POST({ deps: { store, sender }, uid: 'cus', body: { orderId: 'nope' } });
   assert.deepEqual(out, { status: 200, json: { sent: 0 } });
 });
+
+test('a send that throws releases the claim, so a retry sends', async () => {
+  let first = true;
+  const flaky = {
+    calls: [],
+    async send(tokens, message) {
+      if (first) { first = false; throw new Error('fcm down'); }
+      return memorySender().send.call(this, tokens, message);
+    },
+  };
+  sender = flaky;
+  await assert.rejects(run('cus'), /fcm down/);
+  assert.equal(store.claims.size, 0);
+  assert.deepEqual(await run('cus'), { sent: 2 });
+  assert.equal(store.claims.size, 1);
+});
+
+test('a recipient lookup that throws releases the claim too', async () => {
+  const realDevicesOf = store.devicesOf;
+  store.devicesOf = async () => { throw new Error('firestore down'); };
+  await assert.rejects(run('cus'), /firestore down/);
+  assert.equal(store.claims.size, 0);
+  store.devicesOf = realDevicesOf;
+  assert.deepEqual(await run('cus'), { sent: 2 });
+});
+
+test('a failed dead-token delete is logged and the sent count still comes back', async () => {
+  sender = memorySender({ tokO1: { ok: false, code: 'messaging/registration-token-not-registered' } });
+  store.deleteDevice = async () => { throw new Error('delete failed'); };
+  const logged = [];
+  const orig = console.error; console.error = (...a) => logged.push(a);
+  try {
+    assert.deepEqual(await run('cus'), { sent: 1 });
+  } finally { console.error = orig; }
+  assert.equal(logged.length, 1);
+});

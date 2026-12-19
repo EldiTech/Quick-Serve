@@ -61,6 +61,9 @@ export function firestoreStore(db) {
         throw err;
       }
     },
+    async releaseClaim(key) {
+      await db.collection('pushSent').doc(key).delete();
+    },
     async putDevice(id, { uid, token, platform }) {
       await db.collection('pushDevices').doc(id)
         .set({ uid, token, platform, updatedAt: FieldValue.serverTimestamp() });
