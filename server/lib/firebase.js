@@ -3,6 +3,7 @@
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
+import { getMessaging } from 'firebase-admin/messaging';
 import { readOrder } from './orders.js';
 
 let app;
@@ -83,9 +84,28 @@ export function adminAuth() {
   };
 }
 
+const MULTICAST_MAX = 500; // tokens per FCM call
+
+/** The sender interface over Firebase Cloud Messaging (see test/memory.mjs for the fake). */
+export function fcmSender() {
+  return {
+    async send(tokens, message) {
+      const messaging = getMessaging(firebaseApp());
+      const out = [];
+      for (const chunk of chunks(tokens, MULTICAST_MAX)) {
+        const res = await messaging.sendEachForMulticast({ tokens: chunk, ...message });
+        for (const r of res.responses) {
+          out.push(r.success ? { ok: true } : { ok: false, code: r.error?.code });
+        }
+      }
+      return out;
+    },
+  };
+}
+
 let deps;
 /** What the api files use for real requests; built once, on first use. */
 export function realDeps() {
-  deps ??= { store: firestoreStore(database()), auth: adminAuth() };
+  deps ??= { store: firestoreStore(database()), auth: adminAuth(), sender: fcmSender() };
   return deps;
 }

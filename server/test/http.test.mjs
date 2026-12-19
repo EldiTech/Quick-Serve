@@ -23,21 +23,9 @@ let handler;
 beforeEach(async () => {
   store = memoryStore();
   const deps = { store, auth: memoryAuth({ good: 'u1' }) };
-  // the same handler api/devices.js builds, with the fakes as its deps
-  const { registerDevice, unregisterDevice } = await import('../lib/devices.js');
-  handler = makeHandler({
-    getDeps: async () => deps,
-    methods: {
-      POST: async ({ deps, uid, body }) => {
-        await registerDevice({ store: deps.store, uid, token: body?.token, platform: body?.platform });
-        return { status: 204 };
-      },
-      DELETE: async ({ deps, uid, body }) => {
-        await unregisterDevice({ store: deps.store, uid, token: body?.token });
-        return { status: 204 };
-      },
-    },
-  });
+  // the real methods api/devices.js ships, with the fakes as its deps
+  const { methods } = await import('../api/devices.js');
+  handler = makeHandler({ getDeps: async () => deps, methods });
 });
 
 const good = { authorization: 'Bearer good' };
@@ -114,4 +102,25 @@ test('Forbidden is 403 and other errors are 500', async () => {
 test('api/devices.js imports without any settings', async () => {
   const mod = await import('../api/devices.js');
   assert.equal(typeof mod.default, 'function');
+});
+
+test('a verify failure that is not an auth/ error is logged, still a 401', async () => {
+  const logged = [];
+  const orig = console.error; console.error = (...a) => logged.push(a);
+  try {
+    const h = makeHandler({
+      getDeps: async () => ({ auth: { verify: async () => { const e = new Error('no network'); e.code = 'app/network-error'; throw e; } } }),
+      methods: { POST: async () => ({ status: 204 }) },
+    });
+    let res = await call(h, { method: 'POST', headers: good });
+    assert.equal(res.statusCode, 401);
+    assert.equal(logged.length, 1);
+    const h2 = makeHandler({
+      getDeps: async () => ({ auth: { verify: async () => { const e = new Error('expired'); e.code = 'auth/id-token-expired'; throw e; } } }),
+      methods: { POST: async () => ({ status: 204 }) },
+    });
+    res = await call(h2, { method: 'POST', headers: good });
+    assert.equal(res.statusCode, 401);
+    assert.equal(logged.length, 1); // an ordinary bad token is not logged
+  } finally { console.error = orig; }
 });

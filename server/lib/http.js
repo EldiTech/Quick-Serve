@@ -70,7 +70,13 @@ export function makeHandler({ methods, getDeps }) {
       const token = bearer(req);
       let uid = null;
       if (token) {
-        try { uid = await deps.auth.verify(token); } catch { uid = null; }
+        try {
+          uid = await deps.auth.verify(token);
+        } catch (err) {
+          // a bad or expired token is ordinary; anything else (keys, network) needs a look
+          if (!String(err?.code ?? '').startsWith('auth/')) console.error('token check failed', err);
+          uid = null;
+        }
       }
       if (!uid) return send(res, 401, { error: 'unauthenticated' });
       const out = await fn({ deps, uid, body: readBody(req) });

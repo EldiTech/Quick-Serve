@@ -1,4 +1,4 @@
-// In-memory stand-ins for the store, the auth check and (Task 3) the sender.
+// In-memory stand-ins for the store, the auth check and the sender.
 import { readOrder } from '../lib/orders.js';
 
 /**
@@ -36,8 +36,23 @@ export function memoryStore(seed = {}) {
 export function memoryAuth(tokens = {}) {
   return {
     async verify(idToken) {
-      if (!Object.hasOwn(tokens, idToken)) throw new Error('invalid token');
+      if (!Object.hasOwn(tokens, idToken)) throw Object.assign(new Error('invalid token'), { code: 'auth/invalid-id-token' });
       return tokens[idToken];
+    },
+  };
+}
+
+/**
+ * Records every send in .calls ({tokens, message}). Answers {ok: true} for each
+ * token unless results says otherwise: results = {token: {ok, code?}}.
+ */
+export function memorySender(results = {}) {
+  const calls = [];
+  return {
+    calls,
+    async send(tokens, message) {
+      calls.push({ tokens: [...tokens], message });
+      return tokens.map((t) => results[t] ?? { ok: true });
     },
   };
 }
