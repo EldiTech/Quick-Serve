@@ -2,27 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../account/account.dart';
+import 'push_platform.dart';
 import 'push_service.dart';
 import 'server.dart';
 
 /// Shared preferences key: set once the permission prompt has been shown.
 const pushAskedKey = 'push-asked';
-
-/// The channel for the store's "new order" and payment messages: the chime.
-const storeOrdersChannel = 'store_orders';
-
-/// The channel for everything a customer is told about their order.
-const orderUpdatesChannel = 'order_updates';
-
-/// The small white mark shown in the status bar (an Android drawable).
-const notificationIcon = 'ic_stat_quickserve';
 
 /// Tells the notification server which phone to notify, and which not to.
 /// Never throws; a failure is only logged.
@@ -83,21 +73,22 @@ class DeviceRegistrar {
 }
 
 /// Order notifications on an Android phone: Firebase Cloud Messaging brings
-/// them in (the system shows them itself while the app is closed) and
-/// `flutter_local_notifications` shows the ones that arrive while it is open.
+/// them in (the system shows them itself while the app is closed) and the
+/// local notifications plugin shows the ones that arrive while it is open.
 ///
-/// Every plugin call is wrapped, so a phone without Google Play services, or
-/// a plugin failure, leaves the app working without notifications.
+/// Every platform call is wrapped, so a phone without Google Play services,
+/// or a plugin failure, leaves the app working without notifications.
 class PhonePushService implements PushService {
-  PhonePushService({DeviceRegistrar? registrar})
-    : _registrar =
+  PhonePushService({PushPlatform? platform, DeviceRegistrar? registrar})
+    : _platform = platform ?? FirebasePushPlatform(),
+      _registrar =
           registrar ??
           DeviceRegistrar(
             () async => FirebaseAuth.instance.currentUser?.getIdToken(),
           );
 
+  final PushPlatform _platform;
   final DeviceRegistrar _registrar;
-  final _local = FlutterLocalNotificationsPlugin();
 
   @override
   final OnScreen onScreen = OnScreen();
@@ -113,10 +104,20 @@ class PhonePushService implements PushService {
   /// The token registered last, for [unregister].
   String? _lastToken;
 
-  FirebaseMessaging get _messaging => FirebaseMessaging.instance;
+  /// Registering and unregistering run one after the other, so a
+  /// registration still in flight when the person logs out can't land after
+  /// the unregister.
+  Future<void> _queue = Future.value();
 
-  // ignore: deprecated_member_use
-  Future<String?> _token() => _messaging.getToken();
+  /// Completes when everything asked of the server so far has finished.
+  @visibleForTesting
+  Future<void> get idle => _queue;
+
+  Future<void> _enqueue(Future<void> Function() job) {
+    final next = _queue.then((_) => _guard('talk to the server', job));
+    _queue = next;
+    return next;
+  }
 
   @override
   Future<void> start({
@@ -128,29 +129,30 @@ class PhonePushService implements PushService {
     _accounts = accounts;
     _onTap = onTap;
 
-    await _guard('set up notifications', _setUpLocal);
+    await _guard(
+      'set up notifications',
+      () => _platform.setUpLocal(onTap: _deliverPayload),
+    );
     await _guard('listen for messages', () async {
-      FirebaseMessaging.onMessage.listen(_onForegroundMessage);
-      FirebaseMessaging.onMessageOpenedApp.listen(
-        (message) => _deliver(PushTap.fromData(message.data)),
+      _platform.onMessage.listen(
+        _onForegroundMessage,
+        onError: (Object e) => debugPrint('Message failed: $e'),
       );
-      // The token API is marked deprecated in favour of installation IDs, but
-      // those are opt-in and the server sends to registration tokens.
-      // ignore: deprecated_member_use
-      _messaging.onTokenRefresh.listen(
+      _platform.onMessageOpenedApp.listen(
+        (message) => _deliver(PushTap.fromData(message.data)),
+        onError: (Object e) => debugPrint('Message tap failed: $e'),
+      );
+      _platform.onTokenRefresh.listen(
         (token) => unawaited(_register(token: token)),
         onError: (Object e) => debugPrint('Token refresh failed: $e'),
       );
     });
     await _guard('read the launching message', () async {
-      final initial = await _messaging.getInitialMessage();
+      final initial = await _platform.initialMessage();
       if (initial != null) _deliver(PushTap.fromData(initial.data));
     });
     await _guard('read the launching notification', () async {
-      final launch = await _local.getNotificationAppLaunchDetails();
-      if (launch?.didNotificationLaunchApp ?? false) {
-        _deliverPayload(launch!.notificationResponse?.payload);
-      }
+      _deliverPayload(await _platform.launchPayload());
     });
     await _guard('watch the signed-in user', () async {
       accounts.watchUser().listen((user) {
@@ -158,39 +160,6 @@ class PhonePushService implements PushService {
       }, onError: (Object e) => debugPrint('Account state unavailable: $e'));
       if (accounts.currentUser != null) unawaited(_register());
     });
-  }
-
-  Future<void> _setUpLocal() async {
-    await _local.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings(notificationIcon),
-      ),
-      onDidReceiveNotificationResponse: (response) =>
-          _deliverPayload(response.payload),
-    );
-    final android = _local
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    await android?.createNotificationChannel(
-      const AndroidNotificationChannel(
-        storeOrdersChannel,
-        'New orders',
-        description: 'A customer places, pays for or cancels an order.',
-        importance: Importance.high,
-        sound: RawResourceAndroidNotificationSound('new_order'),
-        enableVibration: true,
-      ),
-    );
-    await android?.createNotificationChannel(
-      const AndroidNotificationChannel(
-        orderUpdatesChannel,
-        'Order updates',
-        description: 'Your payment is confirmed or your order is ready.',
-        importance: Importance.high,
-        enableVibration: true,
-      ),
-    );
   }
 
   void _deliver(PushTap? tap) {
@@ -207,38 +176,20 @@ class PhonePushService implements PushService {
     }
   }
 
-  Future<void> _onForegroundMessage(RemoteMessage message) async {
+  Future<void> _onForegroundMessage(PushMessage message) async {
     await _guard('show a notification', () async {
       final data = {
         for (final entry in message.data.entries) entry.key: '${entry.value}',
       };
       if (!showInForeground(data, onScreen)) return;
-      final notification = message.notification;
-      final title = notification?.title;
-      final body = notification?.body;
-      if (title == null && body == null) return;
-      final isStore = data['side'] == 'store';
-      final channel = isStore ? storeOrdersChannel : orderUpdatesChannel;
+      if (message.title == null && message.body == null) return;
       final orderId = data['orderId'];
       final side = data['side'];
-      await _local.show(
-        // With the same tag, id 0 replaces the system's own copy too.
-        id: 0,
-        title: title,
-        body: body,
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            channel,
-            isStore ? 'New orders' : 'Order updates',
-            importance: Importance.high,
-            priority: Priority.high,
-            icon: notificationIcon,
-            sound: isStore
-                ? const RawResourceAndroidNotificationSound('new_order')
-                : null,
-            tag: orderId != null && side != null ? '$orderId-$side' : null,
-          ),
-        ),
+      await _platform.showLocal(
+        channelId: side == 'store' ? storeOrdersChannel : orderUpdatesChannel,
+        title: message.title,
+        body: message.body,
+        tag: orderId != null && side != null ? '$orderId-$side' : null,
         payload: jsonEncode(data),
       );
     });
@@ -246,38 +197,28 @@ class PhonePushService implements PushService {
 
   /// Registers this phone for the signed-in user when permission is granted.
   /// [token] is a fresh one from a refresh; otherwise the current one.
-  Future<void> _register({String? token}) async {
-    await _guard('register this phone', () async {
-      final user = _accounts?.currentUser;
-      if (user == null) return;
-      if (await permission() != PushPermission.granted) return;
-      final current = token ?? await _token();
-      if (current == null || current.isEmpty) return;
-      final key = '${user.uid}|$current';
-      if (key == _registered) return;
-      if (await _registrar.register(current)) {
-        _registered = key;
-        _lastToken = current;
-      }
-    });
-  }
+  Future<void> _register({String? token}) => _enqueue(() async {
+    final user = _accounts?.currentUser;
+    if (user == null) return;
+    if (await permission() != PushPermission.granted) return;
+    final current = token ?? await _platform.token();
+    if (current == null || current.isEmpty) return;
+    final key = '${user.uid}|$current';
+    if (key == _registered) return;
+    if (await _registrar.register(current)) {
+      _registered = key;
+      _lastToken = current;
+    }
+  });
 
   @override
   Future<PushPermission> permission() async {
     try {
-      final settings = await _messaging.getNotificationSettings();
-      switch (settings.authorizationStatus) {
-        case AuthorizationStatus.authorized:
-        case AuthorizationStatus.provisional:
-          return PushPermission.granted;
-        case AuthorizationStatus.denied:
-        case AuthorizationStatus.deniedPermanently:
-        case AuthorizationStatus.notDetermined:
-          final prefs = await SharedPreferences.getInstance();
-          return (prefs.getBool(pushAskedKey) ?? false)
-              ? PushPermission.denied
-              : PushPermission.notAsked;
-      }
+      if (await _platform.allowed()) return PushPermission.granted;
+      final prefs = await SharedPreferences.getInstance();
+      return (prefs.getBool(pushAskedKey) ?? false)
+          ? PushPermission.denied
+          : PushPermission.notAsked;
     } on Object catch (e) {
       debugPrint('Notification permission unknown: $e');
       return PushPermission.denied;
@@ -292,7 +233,7 @@ class PhonePushService implements PushService {
       // Remember the asking first: an answer of "no" must never ask again.
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(pushAskedKey, true);
-      await _messaging.requestPermission();
+      await _platform.requestPermission();
       final after = await permission();
       if (after == PushPermission.granted) unawaited(_register());
       return after;
@@ -303,25 +244,16 @@ class PhonePushService implements PushService {
   }
 
   @override
-  Future<void> openSettings() => _guard('open notification settings', () async {
-    final android = _local
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    await android?.openAppNotificationSettings();
-  });
+  Future<void> openSettings() =>
+      _guard('open notification settings', _platform.openSettings);
 
   @override
-  Future<void> unregister() async {
-    await _guard('unregister this phone', () async {
-      final token = _lastToken ?? await _token();
-      _registered = null;
-      _lastToken = null;
-      if (token != null && token.isNotEmpty) {
-        await _registrar.unregister(token);
-      }
-    });
-  }
+  Future<void> unregister() => _enqueue(() async {
+    final token = _lastToken ?? await _platform.token();
+    _registered = null;
+    _lastToken = null;
+    if (token != null && token.isNotEmpty) await _registrar.unregister(token);
+  });
 
   /// Runs [action]; whatever it throws is logged, never passed on.
   Future<void> _guard(String what, Future<void> Function() action) async {

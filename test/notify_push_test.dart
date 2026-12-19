@@ -52,16 +52,39 @@ void main() {
       },
     );
 
-    test('log out unregisters before signing out', () async {
+    test('log out unregisters while still signed in', () async {
       final accounts = FakeAccountRepository.signedIn();
       final push = FakePushService();
-      push.onUnregister = () => expect(accounts.currentUser, isNotNull);
+      // Recorded, not expected inside: a failed expect there would be
+      // swallowed like any unregister error.
+      bool? signedInAtUnregister;
+      push.onUnregister = () =>
+          signedInAtUnregister = accounts.currentUser != null;
       await PushAwareAccounts(accounts, push).logOut();
       expect(push.unregisters, 1);
+      expect(signedInAtUnregister, isTrue);
       expect(accounts.currentUser, isNull);
     });
 
-    test('delete account unregisters first, then deletes', () async {
+    test(
+      'delete account unregisters while still signed in, then deletes',
+      () async {
+        final accounts = FakeAccountRepository.signedIn();
+        final push = FakePushService();
+        bool? signedInAtUnregister;
+        push.onUnregister = () =>
+            signedInAtUnregister = accounts.currentUser != null;
+        await PushAwareAccounts(
+          accounts,
+          push,
+        ).deleteAccount(password: 'secret-pass');
+        expect(push.unregisters, 1);
+        expect(signedInAtUnregister, isTrue);
+        expect(accounts.currentUser, isNull);
+      },
+    );
+
+    test('delete account still deletes when unregister fails', () async {
       final accounts = FakeAccountRepository.signedIn();
       final push = FakePushService()..unregisterFails = true;
       await PushAwareAccounts(
