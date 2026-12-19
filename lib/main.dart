@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show FragmentProgram;
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,8 @@ import 'common/clock.dart';
 import 'device/device_services.dart';
 import 'firebase_options.dart';
 import 'order/cart.dart';
+import 'notify/notifier.dart';
+import 'notify/notifying_orders.dart';
 import 'order/order_repository.dart';
 import 'store_side/owner_repository.dart';
 import 'shell/app_shell.dart';
@@ -92,7 +95,12 @@ _connect() async {
     return (
       FirestoreStoreRepository(),
       FirebaseAccountRepository(),
-      FirestoreOrderRepository(),
+      NotifyingOrderRepository(
+        FirestoreOrderRepository(),
+        HttpNotifier(
+          () async => FirebaseAuth.instance.currentUser?.getIdToken(),
+        ),
+      ),
       FirestoreOwnerRepository(),
     );
   } catch (e) {

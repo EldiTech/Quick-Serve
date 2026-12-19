@@ -44,6 +44,7 @@ dependencies:
   image: ^4.13.1
   gal: ^3.0.1
   audioplayers: ^6.8.1
+  http: ^1.7.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
