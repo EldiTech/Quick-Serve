@@ -473,7 +473,11 @@ test('push collections are server-only', async () => {
   await assertFails(getDoc(doc(me, 'pushDevices/abc')));
   await assertFails(setDoc(doc(me, 'pushDevices/abc'), { uid: 'cus', token: 't', platform: 'android' }));
   await assertFails(getDocs(query(collection(me, 'pushDevices'), where('uid', '==', 'cus'))));
+  await assertFails(updateDoc(doc(me, 'pushDevices/abc'), { uid: 'cus' }));
+  await assertFails(deleteDoc(doc(me, 'pushDevices/abc')));
   await assertFails(setDoc(doc(me, 'pushSent/x'), {}));
+  await assertFails(getDoc(doc(me, 'pushSent/x')));
+  await assertFails(getDocs(collection(me, 'pushSent')));
 });
 
 test('invite claim: a valid code works; expired or used refused', async () => {
