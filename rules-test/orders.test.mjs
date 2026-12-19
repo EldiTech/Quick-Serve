@@ -468,6 +468,14 @@ test('owner switches a menu item off', async () => {
   );
 });
 
+test('push collections are server-only', async () => {
+  const me = env.authenticatedContext('cus').firestore();
+  await assertFails(getDoc(doc(me, 'pushDevices/abc')));
+  await assertFails(setDoc(doc(me, 'pushDevices/abc'), { uid: 'cus', token: 't', platform: 'android' }));
+  await assertFails(getDocs(query(collection(me, 'pushDevices'), where('uid', '==', 'cus'))));
+  await assertFails(setDoc(doc(me, 'pushSent/x'), {}));
+});
+
 test('invite claim: a valid code works; expired or used refused', async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();

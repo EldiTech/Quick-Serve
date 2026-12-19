@@ -7,6 +7,7 @@ These tests check `../firestore.rules` on the Firestore emulator. They cover:
 - **Chat:** `orders/{id}/messages`. Only the order's customer and its store's owners write, only while the order is confirmed, preparing or ready, and each message must move the order's `chat` counts by one. Messages are never changed or deleted. Reading sets your own unread count to 0, and chat writes never stamp `updatedAt`.
 - **Store settings:** an owner pausing their store, setting GCash, and switching a menu item off.
 - **Invites:** claiming an owner invite code.
+- **Push collections:** `pushDevices` and `pushSent` belong to the notification server (Admin SDK). No signed-in client may read, list or write them.
 
 They run against the made-up project `demo-quickserve`, so they can never touch the real database.
 

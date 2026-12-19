@@ -480,6 +480,7 @@ service cloud.firestore {
       }
     }
 
+    // pushDevices and pushSent: written and read only by the notification server (Admin SDK); no client may touch them.
     // Everything else is closed until a rule above opens it.
     match /{document=**} {
       allow read, write: if false;
