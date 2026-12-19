@@ -1,5 +1,4 @@
 /// Where the notification server (the Vercel project in `server/`) lives.
-/// Empty until the first Vercel deploy: set it to the address Vercel prints
-/// then. While it is empty nothing is sent, so no sign-in token ever goes to
-/// an address nobody here owns.
-const notifyServerUrl = '';
+/// The Vercel project quickserve-notify (deployed 2026-12-19). Set it to ''
+/// to stop the app sending anything there.
+const notifyServerUrl = 'https://quickserve-notify.vercel.app';
